@@ -1,5 +1,21 @@
 # Changelog
 
+## [4.1.38] - 2026-11-28
+
+### Added
+
+- 新增 `cline-chinese-pure.userDataPath` 设置：可指定 Cline 用户数据的统一保存根目录（用户文件、设置与密钥、任务记录、检查点等）。首次设置或更换目录时会提示确认并迁移现有数据，清空设置可迁回默认位置。
+
+### Changed
+
+- 三份 README 的“数据与隐私”章节补充用户数据目录说明。
+- GitHub Actions 增加 VSIX 构建与 tag 自动发布：推送 `v*` 标签时自动创建 GitHub Release 并上传 VSIX；仅文档变更不再触发 VSIX 构建。
+
+### Fixed
+
+- 修复 Provider Preset 的 `apiFormat` 类型与 `ApiFormat` 枚举不一致、`modelDialog.model` 类型以及 `parseProviderPresets` / `serializeProviderPresets` 未导入导致的打包失败。
+- Webview 的 `check-types` 改为 `tsc -b`，类型错误不再拖到打包阶段才暴露。
+
 ## [4.1.37] - 2026-11-13
 
 ### Changed
