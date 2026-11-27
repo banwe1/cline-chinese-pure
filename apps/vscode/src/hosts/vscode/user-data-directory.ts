@@ -36,17 +36,27 @@ function rootsEqual(left: string, right: string): boolean {
 	return process.platform === "win32" ? left.toLowerCase() === right.toLowerCase() : left === right
 }
 
+function getMigrationState<T>(context: vscode.ExtensionContext, key: string): T | undefined {
+	// biome-ignore lint/plugin: Migration markers must persist before StateManager is initialized.
+	return context.globalState.get<T>(key)
+}
+
+function updateMigrationState(context: vscode.ExtensionContext, key: string, value: unknown): Thenable<void> {
+	// biome-ignore lint/plugin: Migration markers must persist before StateManager is initialized.
+	return context.globalState.update(key, value)
+}
+
 function getConfiguredRoot(): string {
 	const configured = vscode.workspace.getConfiguration(CONFIG_SECTION).get<string>(USER_DATA_PATH_SETTING)
 	return normalizeRoot(typeof configured === "string" ? configured : undefined)
 }
 
 function getSavedRoot(context: vscode.ExtensionContext): string {
-	return normalizeRoot(context.globalState.get<string>(ACTIVE_USER_DATA_ROOT_KEY))
+	return normalizeRoot(getMigrationState<string>(context, ACTIVE_USER_DATA_ROOT_KEY))
 }
 
 function getPendingMigration(context: vscode.ExtensionContext): PendingMigration | undefined {
-	const pending = context.globalState.get<PendingMigration>(PENDING_USER_DATA_MIGRATION_KEY)
+	const pending = getMigrationState<PendingMigration>(context, PENDING_USER_DATA_MIGRATION_KEY)
 	if (!pending || typeof pending.fromRoot !== "string" || typeof pending.toRoot !== "string") {
 		return undefined
 	}
@@ -132,7 +142,7 @@ async function getMigrationLocations(
 
 export async function initializeUserDataDirectory(context: vscode.ExtensionContext): Promise<void> {
 	const configuredRoot = getConfiguredRoot()
-	const savedRootValue = context.globalState.get<string>(ACTIVE_USER_DATA_ROOT_KEY)
+	const savedRootValue = getMigrationState<string>(context, ACTIVE_USER_DATA_ROOT_KEY)
 	const savedRoot = getSavedRoot(context)
 	const pending = getPendingMigration(context)
 	const pendingMatches = pending ? rootsEqual(pending.toRoot, configuredRoot) : false
@@ -143,9 +153,9 @@ export async function initializeUserDataDirectory(context: vscode.ExtensionConte
 
 	if (!changed) {
 		applyConfiguredRoot(configuredRoot)
-		await context.globalState.update(ACTIVE_USER_DATA_ROOT_KEY, configuredRoot)
+		await updateMigrationState(context, ACTIVE_USER_DATA_ROOT_KEY, configuredRoot)
 		if (pending) {
-			await context.globalState.update(PENDING_USER_DATA_MIGRATION_KEY, undefined)
+			await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, undefined)
 		}
 		return
 	}
@@ -158,7 +168,7 @@ export async function initializeUserDataDirectory(context: vscode.ExtensionConte
 		}))
 	if (!confirmed) {
 		await restoreConfiguredRoot(savedRoot)
-		await context.globalState.update(PENDING_USER_DATA_MIGRATION_KEY, undefined)
+		await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, undefined)
 		applyConfiguredRoot(savedRoot)
 		return
 	}
@@ -171,17 +181,17 @@ export async function initializeUserDataDirectory(context: vscode.ExtensionConte
 		if (configuredRoot && rootsEqual(configuredRoot, path.parse(configuredRoot).root)) {
 			throw new Error("请选择一个文件夹作为 Cline 用户数据目录，而不是磁盘根目录。")
 		}
-		await context.globalState.update(PENDING_USER_DATA_MIGRATION_KEY, { fromRoot, toRoot: configuredRoot })
+		await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, { fromRoot, toRoot: configuredRoot })
 		if (configuredRoot) {
 			await fs.mkdir(configuredRoot, { recursive: true })
 		}
 		const { source, target } = await getMigrationLocations(context, fromRoot, configuredRoot)
 		const copiedEntries = await copyUserDataLocations(source, target)
-		await context.globalState.update(ACTIVE_USER_DATA_ROOT_KEY, configuredRoot)
+		await updateMigrationState(context, ACTIVE_USER_DATA_ROOT_KEY, configuredRoot)
 		applyConfiguredRoot(configuredRoot)
 		const cleanupFailures = await cleanupMigratedUserData(copiedEntries)
 		try {
-			await context.globalState.update(PENDING_USER_DATA_MIGRATION_KEY, undefined)
+			await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, undefined)
 		} catch (error) {
 			Logger.error("Failed to clear the pending Cline user data migration marker:", error)
 		}
@@ -201,7 +211,7 @@ export async function initializeUserDataDirectory(context: vscode.ExtensionConte
 			Logger.error("Failed to restore the previous Cline user data path setting:", restoreError)
 		}
 		try {
-			await context.globalState.update(PENDING_USER_DATA_MIGRATION_KEY, undefined)
+			await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, undefined)
 		} catch (clearError) {
 			Logger.error("Failed to clear the pending Cline user data migration marker:", clearError)
 		}
@@ -229,12 +239,12 @@ export function registerUserDataPathChangeHandler(context: vscode.ExtensionConte
 				return
 			}
 
-			await context.globalState.update(PENDING_USER_DATA_MIGRATION_KEY, { fromRoot, toRoot })
+			await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, { fromRoot, toRoot })
 			await vscode.commands.executeCommand("workbench.action.reloadWindow")
 		})().catch(async (error) => {
 			Logger.error("Failed to prepare Cline user data migration:", error)
 			try {
-				await context.globalState.update(PENDING_USER_DATA_MIGRATION_KEY, undefined)
+				await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, undefined)
 			} catch (clearError) {
 				Logger.error("Failed to clear the pending Cline user data migration marker:", clearError)
 			}
