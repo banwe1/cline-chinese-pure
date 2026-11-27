@@ -23,9 +23,9 @@
  *   file-backed stores, the old code path still works.
  *
  * - taskHistory is NOT migrated here. It uses its own file-based storage
- *   at {globalStorageFsPath}/state/taskHistory.json. Note that for VSCode,
- *   globalStorageFsPath is still the VSCode-managed path (not ~/.cline/data/),
- *   so task history is NOT yet shared across clients.
+ *   at {globalStorageFsPath}/state/taskHistory.json by default. When the
+ *   cline-chinese-pure.userDataPath setting is configured, extension-owned
+ *   files under globalStorageFsPath are relocated under the selected root.
  *
  *   TODO: Migrate taskHistory.json and task data files ({globalStorageFsPath}/tasks/)
  *   to ~/.cline/data/ so that tasks created in VSCode are visible in CLI/JetBrains

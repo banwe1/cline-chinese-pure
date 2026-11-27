@@ -3,7 +3,7 @@
 ![VS Code](https://img.shields.io/badge/VS%20Code-1.101%2B-007ACC?logo=visualstudiocode)
 ![License](https://img.shields.io/github/license/SeanStellar/cline-chinese-pure)
 
-[GitHub 仓库](https://github.com/SeanStellar/cline-chinese-pure) · [下载 Release](https://github.com/SeanStellar/cline-chinese-pure/releases) · [报告问题](https://github.com/SeanStellar/cline-chinese-pure/issues)
+[GitHub 仓库](https://github.com/banwe1/cline-chinese-pure) · [下载 Release](https://github.com/banwe1/cline-chinese-pure/releases) · [报告问题](https://github.com/SeanStellar/cline-chinese-pure/issues)
 
 ## 这是什么
 
@@ -23,12 +23,12 @@ cline-chinese纯净版 是基于 [Cline](https://github.com/cline/cline) 与 Cli
 
 ## 安装
 
-1. 从 [Releases](https://github.com/SeanStellar/cline-chinese-pure/releases/latest) 下载最新的 `.vsix` 安装包
+1. 从 [Releases](https://github.com/banwe1/cline-chinese-pure/releases/latest) 下载最新的 `.vsix` 安装包
 2. 在 VS Code 中打开扩展视图 → 右上角 `...` → **从 VSIX 安装…**
 3. 或使用命令行：
 
 ```bash
-code --install-extension cline-chinese-pure-4.1.37.vsix
+code --install-extension cline-chinese-pure-4.1.38.vsix
 ```
 
 扩展 ID 为 `seanstellar.cline-chinese-pure`。如果之前装过 `hybridtalentcomputing.cline-chinese` 的旧版，VS Code 会把本版本视为另一个扩展，两者配置不共享；建议先卸载旧版再安装。要求 VS Code 1.101 或更高版本；Cursor、Windsurf 等 VS Code 兼容编辑器也可以直接安装 VSIX。

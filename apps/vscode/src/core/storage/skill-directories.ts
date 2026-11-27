@@ -1,5 +1,6 @@
-import os from "os"
+import os from "node:os"
 import * as path from "path"
+import { resolveClineHomePath } from "@/shared/storage/user-data-path"
 
 const SKILL_DIRECTORY_NAMES = {
 	clineruleSkillsDir: ".clinerules/skills",
@@ -13,12 +14,8 @@ export type SkillsScanDirectory = {
 	source: "project" | "global"
 }
 
-function getClineHomePath(): string {
-	return path.join(os.homedir(), ".cline")
-}
-
 function getClineSkillsDirectoryPath(): string {
-	return path.join(getClineHomePath(), "skills")
+	return path.join(resolveClineHomePath(), "skills")
 }
 
 function getAgentSkillsDirectoryPath(): string {

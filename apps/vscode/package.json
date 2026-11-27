@@ -2,7 +2,7 @@
 	"name": "cline-chinese-pure",
 	"displayName": "cline-chinese纯净版",
 	"description": "Cline 的开源社区汉化版本",
-	"version": "4.1.37",
+	"version": "4.1.38",
 	"icon": "assets/icons/icon.png",
 	"engines": {
 		"vscode": "^1.101.0"
@@ -350,7 +350,14 @@
 		},
 		"configuration": {
 			"title": "cline-chinese纯净版 设置",
-			"properties": {}
+			"properties": {
+				"cline-chinese-pure.userDataPath": {
+					"type": "string",
+					"default": "",
+					"scope": "machine",
+					"description": "Cline 用户数据的统一保存根目录（绝对路径），包含用户文件、应用设置与密钥、任务记录和检查点。设置后会提示确认并迁移现有数据；留空时使用默认目录。"
+				}
+			}
 		}
 	},
 	"scripts": {

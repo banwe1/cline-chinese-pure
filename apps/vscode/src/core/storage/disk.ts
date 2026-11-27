@@ -8,6 +8,7 @@ import os from "os"
 import * as path from "path"
 import { HostProvider } from "@/hosts/host-provider"
 import { Logger } from "@/shared/services/Logger"
+import { getConfiguredUserDataRoot, getCustomVscodeStoragePath, resolveClineHomePath } from "@/shared/storage/user-data-path"
 import { getDocumentsPath } from "./documents-path"
 
 export { getDocumentsPath } from "./documents-path"
@@ -47,7 +48,7 @@ export const GlobalFileNames = {
  * This is intended to eventually replace ~/Documents/Cline as the global config location.
  */
 function getClineHomePath(): string {
-	return path.join(os.homedir(), ".cline")
+	return resolveClineHomePath()
 }
 
 export function getClineHomeHooksDir(): string {
@@ -55,51 +56,46 @@ export function getClineHomeHooksDir(): string {
 }
 
 export async function ensureTaskDirectoryExists(taskId: string): Promise<string> {
-	return getGlobalStorageDir("tasks", taskId)
+	const taskDirectory = getVscodeStoragePath("tasks", taskId)
+	await fs.mkdir(taskDirectory, { recursive: true })
+	return taskDirectory
+}
+
+export async function getClineUserFilesPath(...segments: string[]): Promise<string> {
+	const userDataRoot = getConfiguredUserDataRoot()
+	const basePath = userDataRoot
+		? path.join(userDataRoot, "Cline")
+		: path.join(await getDocumentsPath(), "Cline")
+	return path.join(basePath, ...segments)
+}
+
+async function ensureClineUserFilesDirectory(...segments: string[]): Promise<string> {
+	const directory = await getClineUserFilesPath(...segments)
+	try {
+		await fs.mkdir(directory, { recursive: true })
+	} catch (error) {
+		if (getConfiguredUserDataRoot()) {
+			throw error
+		}
+		return path.join(os.homedir(), "Documents", "Cline", ...segments)
+	}
+	return directory
 }
 
 export async function ensureRulesDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const clineRulesDir = path.join(userDocumentsPath, "Cline", "Rules")
-	try {
-		await fs.mkdir(clineRulesDir, { recursive: true })
-	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Cline", "Rules") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
-	}
-	return clineRulesDir
+	return ensureClineUserFilesDirectory("Rules")
 }
 
 export async function ensureWorkflowsDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const clineWorkflowsDir = path.join(userDocumentsPath, "Cline", "Workflows")
-	try {
-		await fs.mkdir(clineWorkflowsDir, { recursive: true })
-	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Cline", "Workflows") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
-	}
-	return clineWorkflowsDir
+	return ensureClineUserFilesDirectory("Workflows")
 }
 
 export async function ensureMcpServersDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const mcpServersDir = path.join(userDocumentsPath, "Cline", "MCP")
-	try {
-		await fs.mkdir(mcpServersDir, { recursive: true })
-	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Cline", "MCP") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine since this path is only ever used in the system prompt
-	}
-	return mcpServersDir
+	return ensureClineUserFilesDirectory("MCP")
 }
 
 export async function ensureHooksDirectoryExists(): Promise<string> {
-	const userDocumentsPath = await getDocumentsPath()
-	const clineHooksDir = path.join(userDocumentsPath, "Cline", "Hooks")
-	try {
-		await fs.mkdir(clineHooksDir, { recursive: true })
-	} catch (_error) {
-		return path.join(os.homedir(), "Documents", "Cline", "Hooks") // in case creating a directory in documents fails for whatever reason (e.g. permissions) - this is fine because we will fail gracefully with a path that does not exist
-	}
-	return clineHooksDir
+	return ensureClineUserFilesDirectory("Hooks")
 }
 
 /**
@@ -132,7 +128,14 @@ export async function ensureAgentSkillsDirectoryExists(options: { isGlobal: bool
 }
 
 export async function ensureSettingsDirectoryExists(): Promise<string> {
-	return getGlobalStorageDir("settings")
+	const settingsDirectory = getVscodeStoragePath("settings")
+	await fs.mkdir(settingsDirectory, { recursive: true })
+	return settingsDirectory
+}
+
+export function getVscodeStoragePath(...segments: string[]): string {
+	const customPath = getCustomVscodeStoragePath(...segments)
+	return customPath ?? path.resolve(HostProvider.get().globalStorageFsPath, ...segments)
 }
 
 /**

@@ -4,6 +4,7 @@ import path from "node:path"
 import { ClineFileStorage } from "./ClineFileStorage"
 import { ClineMemento } from "./ClineStorage"
 import { mergeLegacyClineChineseStorage } from "./cline-chinese-legacy-merge"
+import { getConfiguredUserDataRoot } from "./user-data-path"
 
 /**
  * The storage backend context object used by StateManager and other components.
@@ -42,8 +43,8 @@ export interface StorageContext {
 export interface StorageContextOptions {
 	/**
 	 * Override the Cline home directory. When set, the data directory is always
-	 * `<clineDir>/data`. Defaults to env-based resolution: CLINE_DATA_DIR, then
-	 * CLINE_DIR + "/data", then ~/.cline/data.
+	 * `<clineDir>/data`. Defaults to env-based resolution: CLINE_USER_DATA_DIR
+	 * + "/data", then CLINE_DATA_DIR, then CLINE_DIR + "/data", then ~/.cline/data.
 	 */
 	clineDir?: string
 
@@ -88,7 +89,7 @@ function hashString(str: string): string {
 
 /**
  * Resolve the Cline data directory from the environment:
- * CLINE_DATA_DIR (trimmed) > CLINE_DIR + "/data" > ~/.cline/data.
+ * CLINE_USER_DATA_DIR + "/data" > CLINE_DATA_DIR (trimmed) > CLINE_DIR + "/data" > ~/.cline/data.
  *
  * Single source of truth shared by createStorageContext and the SDK adapter's
  * legacy-state-reader, matching the SDK's own resolveClineDataDir. Every
@@ -98,6 +99,10 @@ function hashString(str: string): string {
  * show (ENG-2332).
  */
 export function resolveDataDirFromEnv(): string {
+	const userDataRoot = getConfiguredUserDataRoot()
+	if (userDataRoot) {
+		return path.join(userDataRoot, SETTINGS_SUBFOLDER)
+	}
 	const envDataDir = process.env.CLINE_DATA_DIR?.trim()
 	if (envDataDir) {
 		return envDataDir

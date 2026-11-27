@@ -2,7 +2,7 @@ import { EmptyRequest } from "@shared/proto/cline/common"
 import { WorktreeDefaults } from "@shared/proto/cline/worktree"
 import { getWorkspacePath } from "@utils/path"
 import path from "path"
-import { getDocumentsPath } from "@/core/storage/disk"
+import { getClineUserFilesPath } from "@/core/storage/disk"
 import { Controller } from ".."
 
 /**
@@ -30,8 +30,8 @@ export async function getWorktreeDefaults(_controller: Controller, _request: Emp
 	// Generate suggested branch name
 	const suggestedBranch = `worktree/cline-${suffix}`
 
-	// Generate suggested path in Documents/Cline/Worktrees/<project-name>-<suffix>
-	const documentsPath = await getDocumentsPath()
+	// Generate suggested path in the global Cline user files directory.
+	const worktreesPath = await getClineUserFilesPath("Worktrees")
 	const cwd = await getWorkspacePath()
 
 	// Get project name from workspace path
@@ -40,7 +40,7 @@ export async function getWorktreeDefaults(_controller: Controller, _request: Emp
 		projectName = path.basename(cwd)
 	}
 
-	const suggestedPath = path.join(documentsPath, "Cline", "Worktrees", `${projectName}-${suffix}`)
+	const suggestedPath = path.join(worktreesPath, `${projectName}-${suffix}`)
 
 	return WorktreeDefaults.create({
 		suggestedBranch,

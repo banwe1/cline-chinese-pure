@@ -33,8 +33,9 @@ export interface SdkTaskHistoryOptions {
 	mcpHub: McpHub
 	sessions: SdkSessionLifecycle
 	/**
-	 * VS Code's legacy global storage root. Pre-SDK VS Code tasks lived here under
-	 * state/taskHistory.json and tasks/<id>/ instead of ~/.cline/data.
+	 * The legacy extension storage root. Pre-SDK VS Code tasks lived here under
+	 * state/taskHistory.json and tasks/<id>/; with a custom user data root this
+	 * points to its vscode-storage/ directory.
 	 */
 	legacyExtensionStorageDir?: string
 	/**

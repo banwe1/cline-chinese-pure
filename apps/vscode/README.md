@@ -28,7 +28,7 @@ cline-chinese纯净版 是基于 [Cline](https://github.com/cline/cline) 与 Cli
 3. 或使用命令行：
 
 ```bash
-code --install-extension cline-chinese-pure-4.1.37.vsix
+code --install-extension cline-chinese-pure-4.1.38.vsix
 ```
 
 扩展 ID 为 `seanstellar.cline-chinese-pure`。如果之前装过 `hybridtalentcomputing.cline-chinese` 的旧版，VS Code 会把本版本视为另一个扩展，两者配置不共享；建议先卸载旧版再安装。要求 VS Code 1.101 或更高版本；Cursor、Windsurf 等 VS Code 兼容编辑器也可以直接安装 VSIX。
@@ -63,7 +63,8 @@ bunx vsce package --no-dependencies
 ## 数据与隐私
 
 - 提示词、上下文、文件内容、终端输出和工具结果会发送给你选择的模型供应商或自定义 endpoint。
-- API Key 保存在本地 VS Code `SecretStorage`；任务历史主要保存在本地扩展存储。
+- 任务历史、任务文件、共享设置和凭据保存在本地；VS Code 自身的扩展元数据仍由 VS Code 管理。
+- 用户数据默认分散保存在系统文档目录、`~/.cline` 和 VS Code 扩展存储中；可在 VS Code 设置中搜索 `cline-chinese-pure.userDataPath` 指定统一保存目录。更改时会先确认，再迁移用户文件、设置、密钥、任务记录和检查点。
 - 部分内置功能可能访问 Cline 服务（如 `app.cline.bot`、`api.cline.bot`），是否使用取决于你的配置。
 - 构建时启用遥测的情况下，可能通过 PostHog 或组织配置的 OTLP collector 发送使用与错误数据；可在设置中关闭可关闭的遥测。
 - 使用本地 Ollama / LM Studio 可以减少数据离开本机，但本地模型仍可能调用你配置的 MCP 或其他服务。

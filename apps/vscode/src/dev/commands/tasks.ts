@@ -4,6 +4,7 @@ import { HistoryItem } from "@shared/HistoryItem"
 import * as fs from "fs/promises"
 import * as path from "path"
 import * as vscode from "vscode"
+import { getVscodeStoragePath } from "@/core/storage/disk"
 import { HostProvider } from "@/hosts/host-provider"
 import { ShowMessageType } from "@/shared/proto/host/window"
 import { Logger } from "@/shared/services/Logger"
@@ -67,8 +68,7 @@ export function registerTaskCommands(controller: Controller): vscode.Disposable[
 			}
 
 			const tasksCount = parseInt(count)
-			const globalStoragePath = HostProvider.get().globalStorageFsPath
-			const tasksDir = path.join(globalStoragePath, "tasks")
+			const tasksDir = getVscodeStoragePath("tasks")
 
 			vscode.window.withProgress(
 				{

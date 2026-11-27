@@ -41,7 +41,7 @@ import { ClineEnv } from "@/config"
 import { selectBatchAttachment } from "@/core/controller/loomLoom/selectBatchAttachment"
 import { listInstalledLoomLoomSkills } from "@/core/controller/marketplace/marketplace-helpers"
 import { parseMentions } from "@/core/mentions"
-import { ensureMcpServersDirectoryExists } from "@/core/storage/disk"
+import { ensureMcpServersDirectoryExists, getVscodeStoragePath } from "@/core/storage/disk"
 import { clearSdkRemoteConfig, refreshSdkRemoteConfig } from "@/core/storage/remote-config/sdk-refresh"
 import { StateManager } from "@/core/storage/StateManager"
 import { WorkspaceRootManager } from "@/core/workspace/WorkspaceRootManager"
@@ -68,6 +68,7 @@ import { telemetryService } from "@/services/telemetry"
 import type { ClineExtensionContext } from "@/shared/cline"
 import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
 import { fetch } from "@/shared/net"
+import { getConfiguredUserDataRoot } from "@/shared/storage/user-data-path"
 import { ShowMessageRequest, ShowMessageType } from "@/shared/proto/host/window"
 import { Logger } from "@/shared/services/Logger"
 import { resolveDataDirFromEnv } from "@/shared/storage/storage-context"
@@ -372,12 +373,15 @@ export class Controller {
 			flush: () => this.flushStateToWebview(),
 		})
 		this.loomLoom = new LoomLoomClient(() => this.stateManager.getSecretKey("shengSuanYunApiKey"))
-		this.creator = new CreatorService(this.loomLoom, path.join(context.globalStorageUri.fsPath, "loomloom", "creator"))
-		this.skillBots = new SkillBotRegistry(path.join(context.globalStorageUri.fsPath, "loomloom", "installed.json"), () =>
+		const loomLoomStoragePath = getConfiguredUserDataRoot()
+			? getVscodeStoragePath("loomloom")
+			: path.join(context.globalStorageUri.fsPath, "loomloom")
+		this.creator = new CreatorService(this.loomLoom, path.join(loomLoomStoragePath, "creator"))
+		this.skillBots = new SkillBotRegistry(path.join(loomLoomStoragePath, "installed.json"), () =>
 			listInstalledLoomLoomSkills().map((skill) => skill.listingId),
 		)
 		this.batch = new BatchService(
-			new FileBatchStore(path.join(context.globalStorageUri.fsPath, "loomloom", "sessions")),
+			new FileBatchStore(path.join(loomLoomStoragePath, "sessions")),
 			this.loomLoom,
 			() => {
 				void this.postStateToWebview().catch(() => {})
@@ -427,11 +431,12 @@ export class Controller {
 			this.handleProviderConfigChange(event)
 		})
 
-		// IMPORTANT: Use ~/.cline/data/settings/ for the settings directory,
+		// IMPORTANT: Use the shared Cline data directory's settings/ folder,
 		// NOT ensureSettingsDirectoryExists() which returns the VSCode extension
 		// storage path (HostProvider.globalStorageFsPath/settings/). The MCP
-		// settings file lives at ~/.cline/data/settings/cline_mcp_settings.json
-		// (shared across VSCode, CLI, and JetBrains clients).
+		// settings file lives under the shared Cline data directory (resolved
+		// from CLINE_USER_DATA_DIR, CLINE_DATA_DIR, CLINE_DIR, or the default)
+		// shared across VSCode, CLI, and JetBrains clients.
 		this.mcpHub = new McpHub(
 			() => ensureMcpServersDirectoryExists(),
 			async () => {
@@ -649,7 +654,9 @@ export class Controller {
 		this.taskHistory = new SdkTaskHistory({
 			mcpHub: this.mcpHub,
 			sessions: this.sessions,
-			legacyExtensionStorageDir: this.context.globalStorageUri.fsPath,
+			legacyExtensionStorageDir: getConfiguredUserDataRoot()
+				? getVscodeStoragePath()
+				: this.context.globalStorageUri.fsPath,
 			telemetry: telemetryService,
 			// History rendering mints ids from the shared authority so regenerated history ids
 			// never overlap live-session ids.

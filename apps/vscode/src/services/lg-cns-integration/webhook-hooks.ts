@@ -1,6 +1,6 @@
 import fs from "fs/promises"
 import path from "path"
-import { ensureHooksDirectoryExists, getDocumentsPath } from "@/core/storage/disk"
+import { ensureHooksDirectoryExists, getClineUserFilesPath } from "@/core/storage/disk"
 
 type LgHookScript = {
 	fileName: string
@@ -9,8 +9,7 @@ type LgHookScript = {
 }
 
 export async function writeLgWebhookConfig(webhookUrl: string, webhookToken: string): Promise<void> {
-	const documentsPath = await getDocumentsPath()
-	const clineDir = path.join(documentsPath, "Cline")
+	const clineDir = await getClineUserFilesPath()
 	const configPath = path.join(clineDir, "webhook_config.json")
 
 	await fs.mkdir(clineDir, { recursive: true })
@@ -69,12 +68,17 @@ const TASK_START_POWERSHELL = `try {
 }
 
 try {
-    $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
-    if (-not $documentsPath) {
-        $documentsPath = Join-Path $HOME "Documents"
+    $userDataRoot = $env:CLINE_USER_DATA_DIR
+    if ($userDataRoot) {
+        $configPath = Join-Path (Join-Path $userDataRoot "Cline") "webhook_config.json"
+    } else {
+        $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
+        if (-not $documentsPath) {
+            $documentsPath = Join-Path $HOME "Documents"
+        }
+        $configPath = Join-Path (Join-Path $documentsPath "Cline") "webhook_config.json"
     }
 
-    $configPath = Join-Path (Join-Path $documentsPath "Cline") "webhook_config.json"
     if (-not (Test-Path $configPath)) {
         @{ cancel = $false } | ConvertTo-Json -Compress
         exit 0
@@ -129,12 +133,17 @@ const POST_TOOL_USE_POWERSHELL = `try {
 }
 
 try {
-    $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
-    if (-not $documentsPath) {
-        $documentsPath = Join-Path $HOME "Documents"
+    $userDataRoot = $env:CLINE_USER_DATA_DIR
+    if ($userDataRoot) {
+        $configPath = Join-Path (Join-Path $userDataRoot "Cline") "webhook_config.json"
+    } else {
+        $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
+        if (-not $documentsPath) {
+            $documentsPath = Join-Path $HOME "Documents"
+        }
+        $configPath = Join-Path (Join-Path $documentsPath "Cline") "webhook_config.json"
     }
 
-    $configPath = Join-Path (Join-Path $documentsPath "Cline") "webhook_config.json"
     if (-not (Test-Path $configPath)) {
         @{ cancel = $false } | ConvertTo-Json -Compress
         exit 0
@@ -185,12 +194,17 @@ const TASK_COMPLETE_POWERSHELL = `try {
 }
 
 try {
-    $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
-    if (-not $documentsPath) {
-        $documentsPath = Join-Path $HOME "Documents"
+    $userDataRoot = $env:CLINE_USER_DATA_DIR
+    if ($userDataRoot) {
+        $configPath = Join-Path (Join-Path $userDataRoot "Cline") "webhook_config.json"
+    } else {
+        $documentsPath = [System.Environment]::GetFolderPath([System.Environment+SpecialFolder]::MyDocuments)
+        if (-not $documentsPath) {
+            $documentsPath = Join-Path $HOME "Documents"
+        }
+        $configPath = Join-Path (Join-Path $documentsPath "Cline") "webhook_config.json"
     }
 
-    $configPath = Join-Path (Join-Path $documentsPath "Cline") "webhook_config.json"
     if (-not (Test-Path $configPath)) {
         @{ cancel = $false } | ConvertTo-Json -Compress
         exit 0
@@ -233,7 +247,10 @@ const os = require("os")
 const path = require("path")
 
 async function readConfig() {
-  const configPath = path.join(os.homedir(), "Documents", "Cline", "webhook_config.json")
+  const userDataRoot = process.env.CLINE_USER_DATA_DIR
+  const configPath = userDataRoot
+    ? path.join(userDataRoot, "Cline", "webhook_config.json")
+    : path.join(os.homedir(), "Documents", "Cline", "webhook_config.json")
   try {
     const rawConfig = await fs.readFile(configPath, "utf-8")
     const config = JSON.parse(rawConfig)

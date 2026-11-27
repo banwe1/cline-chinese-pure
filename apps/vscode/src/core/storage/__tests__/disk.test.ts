@@ -19,7 +19,15 @@ const fsUtilsMock = () => ({ ...actualFsUtils, isDirectory: isDirectoryStub })
 mock.module("@utils/fs", fsUtilsMock)
 mock.module("@/utils/fs", fsUtilsMock)
 
-import { getAllHooksDirs, getWindowWorkspaceRoots, getWorkspaceHooksDirs, setRuntimeHooksDir } from "../disk"
+import {
+	ensureTaskDirectoryExists,
+	getAllHooksDirs,
+	getClineUserFilesPath,
+	getVscodeStoragePath,
+	getWindowWorkspaceRoots,
+	getWorkspaceHooksDirs,
+	setRuntimeHooksDir,
+} from "../disk"
 
 describe("disk - hooks functionality", () => {
 	let sandbox: sinon.SinonSandbox
@@ -267,5 +275,25 @@ describe("disk - atomic writes", () => {
 
 	afterEach(async () => {
 		sandbox.restore()
+	})
+
+	it("routes persistent user files and task data through a configured root", async () => {
+		const previousUserDataRoot = process.env.CLINE_USER_DATA_DIR
+		const userDataRoot = path.join(testGlobalStorageDir, "custom-root")
+		process.env.CLINE_USER_DATA_DIR = userDataRoot
+		try {
+			const taskDirectory = await ensureTaskDirectoryExists("task-1")
+			const userFilesPath = await getClineUserFilesPath("Rules")
+
+			taskDirectory.should.equal(path.join(userDataRoot, "vscode-storage", "tasks", "task-1"))
+			userFilesPath.should.equal(path.join(userDataRoot, "Cline", "Rules"))
+			getVscodeStoragePath("checkpoints").should.equal(path.join(userDataRoot, "vscode-storage", "checkpoints"))
+		} finally {
+			if (previousUserDataRoot === undefined) {
+				delete process.env.CLINE_USER_DATA_DIR
+			} else {
+				process.env.CLINE_USER_DATA_DIR = previousUserDataRoot
+			}
+		}
 	})
 })

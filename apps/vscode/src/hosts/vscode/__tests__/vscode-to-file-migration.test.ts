@@ -848,10 +848,12 @@ describe("createStorageContext", () => {
 	describe("environment-based data dir resolution", () => {
 		const previousClineDir = process.env.CLINE_DIR
 		const previousClineDataDir = process.env.CLINE_DATA_DIR
+		const previousUserDataRoot = process.env.CLINE_USER_DATA_DIR
 
 		afterEach(() => {
 			restoreEnv("CLINE_DIR", previousClineDir)
 			restoreEnv("CLINE_DATA_DIR", previousClineDataDir)
+			restoreEnv("CLINE_USER_DATA_DIR", previousUserDataRoot)
 		})
 
 		function restoreEnv(key: string, value: string | undefined) {
@@ -881,6 +883,17 @@ describe("createStorageContext", () => {
 			const ctx = createStorageContext({ workspacePath: "/test" })
 
 			ctx.dataDir.should.equal(isolatedDataDir)
+		})
+
+		it("should resolve the configured Cline user data root before legacy env overrides", () => {
+			const userDataRoot = path.join(tempDir, "user-data")
+			process.env.CLINE_USER_DATA_DIR = userDataRoot
+			process.env.CLINE_DATA_DIR = path.join(tempDir, "legacy-data")
+			process.env.CLINE_DIR = path.join(tempDir, "legacy-cline-home")
+
+			const ctx = createStorageContext({ workspacePath: "/test" })
+
+			ctx.dataDir.should.equal(path.join(userDataRoot, "data"))
 		})
 
 		it("should let an explicit clineDir option win over CLINE_DATA_DIR", () => {
