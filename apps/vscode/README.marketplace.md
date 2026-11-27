@@ -64,6 +64,7 @@ bunx vsce package --no-dependencies
 
 - 提示词、上下文、文件内容、终端输出和工具结果会发送给你选择的模型供应商或自定义 endpoint。
 - API Key 保存在本地 VS Code `SecretStorage`；任务历史主要保存在本地扩展存储。
+- 用户数据默认分散保存在系统文档目录、`~/.cline` 和 VS Code 扩展存储中；可在 VS Code 设置中搜索 `cline-chinese-pure.userDataPath` 指定统一保存目录。更改时会先确认，再迁移用户文件、设置、密钥、任务记录和检查点。
 - 部分内置功能可能访问 Cline 服务（如 `app.cline.bot`、`api.cline.bot`），是否使用取决于你的配置。
 - 构建时启用遥测的情况下，可能通过 PostHog 或组织配置的 OTLP collector 发送使用与错误数据；可在设置中关闭可关闭的遥测。
 - 使用本地 Ollama / LM Studio 可以减少数据离开本机，但本地模型仍可能调用你配置的 MCP 或其他服务。
