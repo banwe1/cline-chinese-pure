@@ -1,3 +1,5 @@
+import { ApiFormat } from "@shared/proto/cline/models"
+
 export type ProviderPresetApiFormat = "default" | "openai-responses"
 
 export interface ProviderPresetInputTypes {
@@ -58,7 +60,7 @@ export function presetModelOverrides(preset: ProviderPreset, model: ProviderPres
 		...(model.temperature !== undefined ? { temperature: model.temperature } : {}),
 		...(model.supportsVision !== undefined ? { supportsVision: model.supportsVision } : {}),
 		...(capabilities.length > 0 ? { capabilities } : {}),
-		apiFormat: preset.apiFormat,
+		apiFormat: preset.apiFormat === "openai-responses" ? ApiFormat.OPENAI_RESPONSES : ApiFormat.OPENAI_CHAT,
 	}
 }
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { ApiFormat } from "@shared/proto/cline/models"
 import {
 	inferModelParameters,
 	modelBadges,
@@ -102,7 +103,11 @@ describe("providerPresets", () => {
 			maxTokens: 64_000,
 			supportsVision: true,
 			capabilities: ["images", "video", "files", "structured_output"],
-			apiFormat: "openai-responses",
+			apiFormat: ApiFormat.OPENAI_RESPONSES,
 		})
+	})
+
+	it("maps the default preset format to OpenAI chat completions", () => {
+		expect(presetModelOverrides(basePreset, model()).apiFormat).toBe(ApiFormat.OPENAI_CHAT)
 	})
 })

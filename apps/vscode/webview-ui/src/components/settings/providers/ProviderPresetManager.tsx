@@ -19,6 +19,8 @@ import {
 	createPresetModel,
 	inferModelParameters,
 	modelBadges,
+	parseProviderPresets,
+	serializeProviderPresets,
 	type DetectedModelParameters,
 	type ProviderPreset,
 	type ProviderPresetApiFormat,
@@ -128,7 +130,7 @@ export function ProviderPresetManager({
 	const [newApiKey, setNewApiKey] = useState("")
 	const [newApiFormat, setNewApiFormat] = useState<ProviderPresetApiFormat>("default")
 	const [createError, setCreateError] = useState("")
-	const [modelDialog, setModelDialog] = useState<{ preset: ProviderPreset; model?: ProviderPresetModel; originalId?: string } | null>(
+	const [modelDialog, setModelDialog] = useState<{ preset: ProviderPreset; model: ProviderPresetModel; originalId?: string } | null>(
 		null,
 	)
 	const [importingPresetId, setImportingPresetId] = useState<string | null>(null)
