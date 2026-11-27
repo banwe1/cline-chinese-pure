@@ -6,9 +6,23 @@ on:
       - master
     tags:
       - "v*"
+    paths-ignore:
+      - "README.md"
+      - "apps/vscode/README.md"
+      - "apps/vscode/README.marketplace.md"
+      - "CHANGELOG.md"
+      - "CUSTOMIZATIONS.md"
+      - "docs/**"
   pull_request:
     branches:
       - master
+    paths-ignore:
+      - "README.md"
+      - "apps/vscode/README.md"
+      - "apps/vscode/README.marketplace.md"
+      - "CHANGELOG.md"
+      - "CUSTOMIZATIONS.md"
+      - "docs/**"
   workflow_dispatch:
 
 permissions:
