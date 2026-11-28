@@ -27,8 +27,10 @@ export const BatchConversation = memo(function BatchConversation({
 	const [edit, setEdit] = useState<string | null>(null)
 	const [useExistingKey, setUseExistingKey] = useState(false)
 	const authState = useContext(ExtensionStateContext)
+	const availability = authState?.loomLoomBatchAvailability ?? "on"
 	const { isLoginLoading, handleSignIn } = useShengSuanYunSignIn()
 	const showLoginPrompt =
+		availability === "on" &&
 		session.enabled &&
 		session.phase === "selecting" &&
 		!session.listing &&
@@ -37,7 +39,7 @@ export const BatchConversation = memo(function BatchConversation({
 	useEffect(() => setUseExistingKey(false), [session.taskId, authState?.loomLoomSignedIn])
 	const [error, setError] = useState(""),
 		[busy, setBusy] = useState(false)
-	const readonly = !!session.attempt || session.phase === "quoting" || !session.enabled
+	const readonly = !!session.attempt || session.phase === "quoting" || !session.enabled || availability !== "on"
 	const index = session.rows.findIndex((row) => row.id === edit)
 	const [pendingNext, setPendingNext] = useState<{ id: string; revision: number } | null>(null)
 	const [resetRevision, setResetRevision] = useState<number | null>(null)
@@ -89,6 +91,13 @@ export const BatchConversation = memo(function BatchConversation({
 				</span>
 				<strong>Cline Chinese</strong>
 			</header>
+			{availability !== "on" && (
+				<p className="batch-guidance" role="status">
+					{availability === "read-only"
+						? "Batch 当前为只读模式：可以查看历史与结果，暂不能修改输入、报价或运行。"
+						: "Batch 已暂时关闭：可以查看历史与结果，暂不能修改输入、报价或运行。"}
+				</p>
+			)}
 			{showLoginPrompt ? (
 				<section aria-label="登录胜算云使用 Batch" className="batch-entry-auth">
 					<p>登录胜算云后，可浏览并安装 SkillBot 市场中的工作流。</p>
@@ -113,7 +122,7 @@ export const BatchConversation = memo(function BatchConversation({
 			)}
 			{session.enabled && !showLoginPrompt && (
 				<>
-					{session.phase === "selecting" && (
+					{session.phase === "selecting" && availability === "on" && (
 						<>
 							<SkillBotMarket
 								installedOnly
@@ -202,7 +211,11 @@ export const BatchConversation = memo(function BatchConversation({
 							)}
 						</section>
 					)}
-					<BatchRunControls disabled={busy || edit !== null} onCommand={action} session={session} />
+					<BatchRunControls
+						disabled={busy || edit !== null || availability !== "on"}
+						onCommand={action}
+						session={session}
+					/>
 					{session.attempt?.runId && (
 						<section aria-label="批量运行进度" aria-live="polite">
 							<p>
@@ -234,14 +247,14 @@ export const BatchConversation = memo(function BatchConversation({
 							</div>
 						</section>
 					)}
-					{session.listing && !session.attempt && session.phase !== "quoting" && (
+					{session.listing && !session.attempt && session.phase !== "quoting" && availability === "on" && (
 						<div className="batch-actions">
 							<button className="batch-link" disabled={busy} onClick={() => setResetRevision(session.revision)}>
 								重新选择工作流
 							</button>
 						</div>
 					)}
-					{resetRevision !== null && !session.attempt && (
+					{resetRevision !== null && !session.attempt && availability === "on" && (
 						<section aria-label="重新选择工作流确认" className="batch-editor" role="dialog">
 							<p>
 								重新选择会清空本次 {taskCount}{" "}

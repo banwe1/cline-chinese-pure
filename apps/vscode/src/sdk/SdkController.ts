@@ -366,6 +366,19 @@ export class Controller {
 		return this.remoteConfigRevision
 	}
 
+	/** Current Batch release switch. Read on every call so flag/env changes apply live. */
+	getLoomLoomBatchAvailability() {
+		return availabilityFrom(featureFlagsService.getFlagPayload(FeatureFlag.LOOMLOOM_BATCH), process.env[BATCH_AVAILABILITY_ENV])
+	}
+
+	/** Current Creator release switch. Independent from the Batch switch. */
+	getLoomLoomCreatorAvailability() {
+		return availabilityFrom(
+			featureFlagsService.getFlagPayload(FeatureFlag.LOOMLOOM_CREATOR),
+			process.env[CREATOR_AVAILABILITY_ENV],
+		)
+	}
+
 	constructor(readonly context: ClineExtensionContext) {
 		// StateManager must be initialized before creating the Controller
 		this.stateManager = StateManager.get()
@@ -381,13 +394,8 @@ export class Controller {
 			: path.join(context.globalStorageUri.fsPath, "loomloom")
 		// Release switches are read on every call, so a remote flag change or a
 		// `CLINE_LOOMLOOM_*` override applies without restarting the extension.
-		const batchAvailabilityState = () =>
-			availabilityFrom(featureFlagsService.getFlagPayload(FeatureFlag.LOOMLOOM_BATCH), process.env[BATCH_AVAILABILITY_ENV])
-		const creatorAvailabilityState = () =>
-			availabilityFrom(
-				featureFlagsService.getFlagPayload(FeatureFlag.LOOMLOOM_CREATOR),
-				process.env[CREATOR_AVAILABILITY_ENV],
-			)
+		const batchAvailabilityState = () => this.getLoomLoomBatchAvailability()
+		const creatorAvailabilityState = () => this.getLoomLoomCreatorAvailability()
 		this.creator = new CreatorService(this.loomLoom, path.join(loomLoomStoragePath, "creator"), creatorAvailabilityState)
 		this.skillBots = new SkillBotRegistry(path.join(loomLoomStoragePath, "installed.json"), () =>
 			listInstalledLoomLoomSkills().map((skill) => skill.listingId),

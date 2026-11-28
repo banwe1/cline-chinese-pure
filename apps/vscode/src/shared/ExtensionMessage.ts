@@ -12,6 +12,7 @@ import { BannerCardData } from "./cline/banner"
 import { ClineRulesToggles } from "./cline-rules"
 import type { CloudTaskTargetView, CurrentCloudTaskInfo } from "./cloud/cloud-sessions"
 import { HistoryItem } from "./HistoryItem"
+import type { LoomLoomAvailability } from "./loomloom"
 import { McpDisplayMode } from "./McpDisplayMode"
 import { ClineMessageModelInfo } from "./messages"
 import { OnboardingModelGroup } from "./proto/cline/state"
@@ -121,6 +122,10 @@ export interface ExtensionState {
 	loomLoomCredentialAvailable?: boolean
 	/** The ShengSuanYun interactive login token is present; distinct from an API key configured for models. */
 	loomLoomSignedIn?: boolean
+	/** Release-level LoomLoom Batch switch; the host is authoritative for writes. */
+	loomLoomBatchAvailability?: LoomLoomAvailability
+	/** Release-level LoomLoom Creator switch; independent from the Batch switch. */
+	loomLoomCreatorAvailability?: LoomLoomAvailability
 	version: string
 	/**
 	 * Which rollout bundle this build is ("legacy" or "next"). Only present for

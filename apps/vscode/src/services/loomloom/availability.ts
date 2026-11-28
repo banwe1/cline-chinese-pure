@@ -9,7 +9,9 @@
  * This module stays dependency-free so it can be unit tested without loading the
  * feature-flag provider; the flag lookup lives with the host wiring.
  */
-export type LoomLoomAvailability = "on" | "read-only" | "off"
+import type { LoomLoomAvailability } from "@shared/loomloom"
+
+export type { LoomLoomAvailability } from "@shared/loomloom"
 
 export const BATCH_AVAILABILITY_ENV = "CLINE_LOOMLOOM_BATCH"
 export const CREATOR_AVAILABILITY_ENV = "CLINE_LOOMLOOM_CREATOR"

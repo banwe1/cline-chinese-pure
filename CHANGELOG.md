@@ -10,6 +10,8 @@
 
 - 三份 README 的“数据与隐私”章节补充用户数据目录说明。
 - GitHub Actions 增加 VSIX 构建与 tag 自动发布：推送 `v*` 标签时自动创建 GitHub Release 并上传 VSIX；仅文档变更不再触发 VSIX 构建。
+- Batch/Creator 增加发布级开关：默认开启；关闭或只读时后端拒绝写操作，Webview 会隐藏或禁用入口，并保留历史与结果查看。
+- Batch 本地状态改为逐文件恢复：单个损坏的会话文件会被隔离，不再阻塞其他任务；新增 `test:batch-runtime` 与 `test:webview` CI 门禁。
 
 ### Fixed
 

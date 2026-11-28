@@ -364,4 +364,17 @@ describe("Batch conversation controls", () => {
 		expect(screen.getByText(/部分失败 · 成功 1\/2 · 失败 1/)).toBeInTheDocument()
 		expect(screen.getByRole("progressbar")).toHaveAttribute("value", "2")
 	})
+	it("disables Batch writes but keeps history reachable while the release switch is read-only", () => {
+		render(
+			<ExtensionStateContext.Provider
+				value={{ loomLoomBatchAvailability: "read-only" } as ExtensionStateContextType}>
+				<BatchConversation onChat={vi.fn()} onMarket={vi.fn()} session={fixture()} />
+			</ExtensionStateContext.Provider>,
+		)
+		expect(screen.getByText(/Batch 当前为只读模式/)).toBeInTheDocument()
+		expect(screen.queryByText("在聊天中整理")).not.toBeInTheDocument()
+		expect(screen.queryByText("+ 新增一行")).not.toBeInTheDocument()
+		expect(screen.getByText("打开 Batch 工作表")).toBeInTheDocument()
+		expect(screen.getByRole("button", { name: "检查输入" })).toBeDisabled()
+	})
 })

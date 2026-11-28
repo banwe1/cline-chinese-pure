@@ -745,6 +745,14 @@ describe("Native Batch worksheet UI", () => {
 		expect(screen.getByRole("button", { name: /新增行/ })).toBeDisabled()
 		expect(screen.getByRole("button", { name: "删除选中行" })).toBeDisabled()
 	})
+	it("hides the creator entry and disables Batch edits when release switches narrow access", async () => {
+		state = { session: fixture(), editable: false, availability: "read-only", creatorAvailability: "off" }
+		render(<BatchWorksheet taskId="same-task" />)
+		await screen.findByRole("grid")
+		expect(screen.getByText(/Batch 当前为只读模式/)).toBeInTheDocument()
+		expect(screen.queryByRole("button", { name: /创造模式/ })).not.toBeInTheDocument()
+		expect(screen.getByRole("button", { name: /新增行/ })).toBeDisabled()
+	})
 	it("renders only nearby cells in a large batch and can jump to a distant address", async () => {
 		state.session!.rows = Array.from({ length: 400 }, (_, index) => ({
 			id: `r${index + 1}`,

@@ -6,6 +6,7 @@ import {
 	type BatchValue,
 	type BatchWorksheetView,
 	effectiveTaskCount,
+	type LoomLoomAvailability,
 } from "@shared/loomloom"
 import { getBatchFileInputMode } from "@shared/loomloom-files"
 import {
@@ -163,6 +164,8 @@ function readDraft(taskId: string): WorksheetDraft | null {
 export function BatchWorksheet({ taskId, panelId }: { taskId: string; panelId?: string }) {
 	const restoredDraft = useMemo(() => readDraft(taskId), [taskId])
 	const [snapshot, setSnapshot] = useState<BatchTableSnapshot | null>(null)
+	const availability = snapshot?.availability ?? "on"
+	const creatorAvailability = snapshot?.creatorAvailability ?? "on"
 	const [connection, setConnection] = useState("连接中"),
 		[reconnect, setReconnect] = useState(0)
 	const [error, setError] = useState(""),
@@ -436,8 +439,21 @@ export function BatchWorksheet({ taskId, panelId }: { taskId: string; panelId?: 
 					updates++
 					const incoming = JSON.parse(response.value) as
 						| BatchTableSnapshot
-						| { kind: "view"; worksheet: BatchWorksheetView; editable: boolean }
-						| { kind: "creator"; draft: unknown; updatedAt: number; editable: boolean }
+						| {
+								kind: "view"
+								worksheet: BatchWorksheetView
+								editable: boolean
+								availability?: LoomLoomAvailability
+								creatorAvailability?: LoomLoomAvailability
+						  }
+						| {
+								kind: "creator"
+								draft: unknown
+								updatedAt: number
+								editable: boolean
+								availability?: LoomLoomAvailability
+								creatorAvailability?: LoomLoomAvailability
+						  }
 					if ("session" in incoming) {
 						setSnapshot(incoming)
 						setHostView(incoming.session?.worksheet ?? null)
@@ -1337,10 +1353,15 @@ export function BatchWorksheet({ taskId, panelId }: { taskId: string; panelId?: 
 				</div>
 			</main>
 		)
-	if (creatorMode)
+	if (creatorMode && creatorAvailability !== "off")
 		return (
 			<main className="batch-worksheet">
 				<div className="bw-creator-surface">
+					{creatorAvailability !== "on" && (
+						<p className="bw-notice" role="status">
+							创作模式当前为只读：可以查看本地草稿和历史版本，暂不能校验、创建、测试或发布。
+						</p>
+					)}
 					{!creatorLoaded && <p className="bw-notice">正在读取此任务的创作草稿…</p>}
 					{creatorConflict && (
 						<div className="bw-notice" role="alert">
@@ -1390,7 +1411,7 @@ export function BatchWorksheet({ taskId, panelId }: { taskId: string; panelId?: 
 								await saveCreatorDraft(creatorDraftRef.current)
 								if (lastQueuedCreator.current === null) throw new Error("草稿未能保存，暂不交给 Cline。")
 							}}
-							readonly={!snapshot.editable || !session.enabled}
+							readonly={!snapshot.editable || !session.enabled || creatorAvailability !== "on"}
 							taskId={taskId}
 						/>
 					)}
@@ -1480,6 +1501,13 @@ export function BatchWorksheet({ taskId, panelId }: { taskId: string; panelId?: 
 					</div>
 				</section>
 			)}
+			{availability !== "on" && (
+				<p className="bw-notice" role="status">
+					{availability === "read-only"
+						? "Batch 当前为只读模式：可以查看输入与运行结果，暂不能修改、报价或运行。"
+						: "Batch 已暂时关闭：可以查看历史与结果，暂不能修改、报价或运行。"}
+				</p>
+			)}
 			<nav aria-label="表格工具" className="bw-ribbon">
 				<button
 					onClick={() => {
@@ -1489,12 +1517,14 @@ export function BatchWorksheet({ taskId, panelId }: { taskId: string; panelId?: 
 					}}>
 					返回 Batch 对话
 				</button>
-				<button
-					disabled={formulaDirty || !!editor || !!inlineEdit || pendingInlineCount > 0 || busy || !creatorLoaded}
-					onClick={() => setCreatorMode(true)}
-					title="设计私有工作流，试运行后可申请在市场发布为 SkillBot。">
-					✦ 创造模式
-				</button>
+				{creatorAvailability !== "off" && (
+					<button
+						disabled={formulaDirty || !!editor || !!inlineEdit || pendingInlineCount > 0 || busy || !creatorLoaded}
+						onClick={() => setCreatorMode(true)}
+						title="设计私有工作流，试运行后可申请在市场发布为 SkillBot。">
+						✦ 创造模式
+					</button>
+				)}
 				<span className="bw-separator" />
 				<label className="bw-row-count">
 					新增行数

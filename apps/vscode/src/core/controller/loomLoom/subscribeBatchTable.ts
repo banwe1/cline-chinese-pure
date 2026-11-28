@@ -21,6 +21,9 @@ export async function subscribeBatchTable(
 	let pendingCreator: { draft: Record<string, unknown>; updatedAt: number } | undefined
 	// A slow editor webview must not accumulate every intermediate poll/selection.
 	// Keep the newest full state and the newest lightweight view change only.
+	const currentBatchAvailability = () => controller.getLoomLoomBatchAvailability?.() ?? "on"
+	const currentCreatorAvailability = () => controller.getLoomLoomCreatorAvailability?.() ?? "on"
+	const currentEditable = () => controller.task?.taskId === taskId && currentBatchAvailability() === "on"
 	const flush = () => {
 		if (sending || closed) return
 		sending = true
@@ -32,15 +35,32 @@ export async function subscribeBatchTable(
 						const session = pendingFull
 						hasFull = false
 						pendingFull = undefined
-						value = JSON.stringify({ session: session ?? null, editable: controller.task?.taskId === taskId })
+						value = JSON.stringify({
+							session: session ?? null,
+							editable: currentEditable(),
+							availability: currentBatchAvailability(),
+							creatorAvailability: currentCreatorAvailability(),
+						})
 					} else if (pendingCreator) {
 						const creator = pendingCreator
 						pendingCreator = undefined
-						value = JSON.stringify({ kind: "creator", ...creator, editable: controller.task?.taskId === taskId })
+						value = JSON.stringify({
+							kind: "creator",
+							...creator,
+							editable: currentEditable(),
+							availability: currentBatchAvailability(),
+							creatorAvailability: currentCreatorAvailability(),
+						})
 					} else {
 						const worksheet = pendingView
 						pendingView = undefined
-						value = JSON.stringify({ kind: "view", worksheet, editable: controller.task?.taskId === taskId })
+						value = JSON.stringify({
+							kind: "view",
+							worksheet,
+							editable: currentEditable(),
+							availability: currentBatchAvailability(),
+							creatorAvailability: currentCreatorAvailability(),
+						})
 					}
 					await response(StringResponse.create({ value }), false, ++sequence)
 				}

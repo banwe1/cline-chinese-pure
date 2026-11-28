@@ -7,6 +7,7 @@
 import { isModelToolEnabledGlobally, readCompactionStrategyGlobally } from "@cline/core"
 import { getHooksEnabledSafe } from "@core/hooks/hooks-utils"
 import type { ExtensionState, Platform } from "@shared/ExtensionMessage"
+import type { LoomLoomAvailability } from "@shared/loomloom"
 import { ClineEnv } from "@/config"
 import { ExtensionRegistryInfo, HostRegistryInfo } from "@/registry"
 import { BannerService } from "@/services/banner/BannerService"
@@ -32,6 +33,8 @@ export async function getStateToPostToWebview(controller: {
 	checkpointRestoreInput?: ExtensionState["checkpointRestoreInput"]
 	isRemoteConfigAvailable?: boolean
 	currentRemoteConfigRevision?: number
+	getLoomLoomBatchAvailability?: () => LoomLoomAvailability
+	getLoomLoomCreatorAvailability?: () => LoomLoomAvailability
 }): Promise<ExtensionState> {
 	const stateManager = controller.stateManager
 
@@ -57,6 +60,8 @@ export async function getStateToPostToWebview(controller: {
 	const loomLoomCredentialAvailable = !!stateManager.getSecretKey("shengSuanYunApiKey")
 	const loomLoomToken = stateManager.getSecretKey("shengSuanYunToken")
 	const loomLoomSignedIn = !!loomLoomToken && !isJwtExpired(loomLoomToken)
+	const loomLoomBatchAvailability = controller.getLoomLoomBatchAvailability?.() ?? "on"
+	const loomLoomCreatorAvailability = controller.getLoomLoomCreatorAvailability?.() ?? "on"
 	const mcpMarketplaceEnabled = stateManager.getGlobalStateKey("mcpMarketplaceEnabled")
 	const mcpDisplayMode = stateManager.getGlobalStateKey("mcpDisplayMode")
 	const telemetrySetting = stateManager.getGlobalSettingsKey("telemetrySetting")
@@ -150,6 +155,8 @@ export async function getStateToPostToWebview(controller: {
 		userInfo,
 		loomLoomCredentialAvailable,
 		loomLoomSignedIn,
+		loomLoomBatchAvailability,
+		loomLoomCreatorAvailability,
 		mcpMarketplaceEnabled,
 		mcpDisplayMode,
 		telemetrySetting,

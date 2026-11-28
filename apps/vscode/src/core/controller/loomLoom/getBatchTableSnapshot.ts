@@ -11,9 +11,12 @@ export async function getBatchTableSnapshot(controller: Controller, request: Str
 		if (current?.attempt?.runId === refreshRunId) await controller.batch.command(taskId, { action: "refreshRun" })
 		else await controller.batch.refreshHistory(taskId, refreshRunId)
 	}
+	const availability = controller.getLoomLoomBatchAvailability?.() ?? "on"
 	const snapshot: BatchTableSnapshot = {
 		session: (await controller.batch.snapshot(taskId)) ?? null,
-		editable: controller.task?.taskId === taskId,
+		editable: controller.task?.taskId === taskId && availability === "on",
+		availability,
+		creatorAvailability: controller.getLoomLoomCreatorAvailability?.() ?? "on",
 	}
 	return StringResponse.create({ value: JSON.stringify(snapshot) })
 }

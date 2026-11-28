@@ -26,8 +26,10 @@ export function SkillBotMarket({
 	// The existing auth callback posts a fresh ExtensionState. Watch only the
 	// credential's availability, not generic userInfo (which other auth can set).
 	const credentialAvailable = useContext(ExtensionStateContext)?.loomLoomCredentialAvailable
+	const availability = useContext(ExtensionStateContext)?.loomLoomBatchAvailability ?? "on"
 	const { isLoginLoading, handleSignIn } = useShengSuanYunSignIn()
 	useEffect(() => {
+		if (availability !== "on") return
 		let cancelled = false
 		setLoading(true)
 		const timer = setTimeout(
@@ -52,7 +54,7 @@ export function SkillBotMarket({
 			cancelled = true
 			clearTimeout(timer)
 		}
-	}, [installed, page, tokens, keyword, refresh, credentialAvailable])
+	}, [installed, page, tokens, keyword, refresh, credentialAvailable, availability])
 	async function pin(item: SkillBot, use = false) {
 		setLoading(true)
 		try {
@@ -66,6 +68,17 @@ export function SkillBotMarket({
 		}
 	}
 	const authRequired = installed && data.authRequired
+	if (availability !== "on") {
+		return (
+			<section aria-label="LoomLoom SkillBot 市场" className="batch-ui">
+				<p className="batch-guidance" role="status">
+					{availability === "read-only"
+						? "SkillBot 市场当前为只读模式：可以查看已安装工作流和历史结果，暂不能选择或安装新的 SkillBot。"
+						: "SkillBot 市场已暂时关闭：可以查看历史结果，暂不能选择或安装新的 SkillBot。"}
+				</p>
+			</section>
+		)
+	}
 	return (
 		<section aria-label="LoomLoom SkillBot 市场" className="batch-ui">
 			{!installedOnly && (

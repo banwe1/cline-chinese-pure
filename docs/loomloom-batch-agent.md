@@ -87,6 +87,10 @@ and `precheckPrivate` stay available; `createTemplate`, `saveVersion`, `publish`
 `uploadPrivateInput` and `runPrivate` are denied. A newly added write action must not join the
 allowlist.
 
+The Webview mirrors the host state: `on` keeps the normal entry and controls; `read-only` keeps
+history/results visible while disabling input, quote, run and Creator write controls; `off` also
+hides the Creator entry and new-entry surfaces. The host remains authoritative either way.
+
 Sources of truth, most specific wins:
 1. Local overrides `CLINE_LOOMLOOM_BATCH` / `CLINE_LOOMLOOM_CREATOR` (`1|on`, `0|off`, `readonly`),
    read on every call so a stop applies without restarting the extension.

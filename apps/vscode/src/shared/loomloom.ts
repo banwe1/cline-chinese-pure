@@ -1,4 +1,5 @@
 /** Public Batch contract. No API keys, hidden workflow definitions or executable Skill packages. */
+export type LoomLoomAvailability = "on" | "read-only" | "off"
 export type BatchValue = string | number | boolean | null | BatchValue[] | { [key: string]: BatchValue }
 export type ProductAgentMode = "plan" | "act" | "batch"
 export interface BatchField {
@@ -247,6 +248,10 @@ export type BatchInputContext = Pick<BatchSession, "taskId" | "revision" | "list
 export interface BatchTableSnapshot {
 	session: BatchSession | null
 	editable: boolean
+	/** Release-level Batch switch, read from PostHog with a local env override. */
+	availability?: LoomLoomAvailability
+	/** Release-level Creator switch, independent from the Batch switch. */
+	creatorAvailability?: LoomLoomAvailability
 }
 export function toBatchChatSnapshot(session: BatchSession | undefined): BatchChatSnapshot | undefined {
 	if (!session) return undefined
