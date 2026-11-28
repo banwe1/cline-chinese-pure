@@ -10,6 +10,7 @@ import {
 	cleanupMigratedUserData,
 	copyUserDataLocations,
 	getCustomUserDataLocations,
+	pathsReferToSameDirectory,
 	type UserDataLocations,
 } from "./user-data-migration"
 
@@ -152,6 +153,18 @@ export async function initializeUserDataDirectory(context: vscode.ExtensionConte
 		!!pendingMatches ||
 		(savedRootValue === undefined ? configuredRoot.length > 0 : !rootsEqual(savedRoot, configuredRoot))
 
+	if (changed && (await pathsReferToSameDirectory(fromRoot, configuredRoot))) {
+		// A case-only rename or a symlink/junction can make two different
+		// strings refer to the same directory. Do not migrate in that case:
+		// cleanup would remove the target along with the source.
+		applyConfiguredRoot(configuredRoot)
+		await updateMigrationState(context, ACTIVE_USER_DATA_ROOT_KEY, configuredRoot)
+		if (pending) {
+			await updateMigrationState(context, PENDING_USER_DATA_MIGRATION_KEY, undefined)
+		}
+		return
+	}
+
 	if (!changed) {
 		applyConfiguredRoot(configuredRoot)
 		await updateMigrationState(context, ACTIVE_USER_DATA_ROOT_KEY, configuredRoot)
@@ -236,7 +249,7 @@ export function registerUserDataPathChangeHandler(context: vscode.ExtensionConte
 		void (async () => {
 			const fromRoot = getSavedRoot(context)
 			const toRoot = getConfiguredRoot()
-			if (rootsEqual(fromRoot, toRoot)) {
+			if (rootsEqual(fromRoot, toRoot) || (await pathsReferToSameDirectory(fromRoot, toRoot))) {
 				return
 			}
 

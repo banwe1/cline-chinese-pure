@@ -4,8 +4,10 @@ import os from "node:os"
 import path from "node:path"
 import {
 	assertUserDataMigrationIsSafe,
+	copyUserDataLocations,
 	getCustomUserDataLocations,
 	migrateUserDataLocations,
+	pathsReferToSameDirectory,
 } from "./user-data-migration"
 
 describe("user data migration", () => {
@@ -112,5 +114,31 @@ describe("user data migration", () => {
 		const workspacePath = path.join(path.dirname(source.userFiles), "workspace")
 
 		await assertUserDataMigrationIsSafe(source, [workspacePath])
+	})
+
+	it("recognizes a directory and its symlink as the same location", async () => {
+		const { source } = await createLocations()
+		await fs.mkdir(source.userFiles, { recursive: true })
+		const alias = path.join(tempDir as string, "user-files-alias")
+		await fs.symlink(source.userFiles, alias, process.platform === "win32" ? "junction" : "dir")
+
+		expect(await pathsReferToSameDirectory(source.userFiles, alias)).toBe(true)
+	})
+
+	it("does not migrate a target that is a symlink to the source", async () => {
+		const { source } = await createLocations()
+		const ruleFile = path.join(source.userFiles, "Rules", "custom.md")
+		await fs.mkdir(path.dirname(ruleFile), { recursive: true })
+		await fs.writeFile(ruleFile, "rule")
+
+		const targetRoot = path.join(tempDir as string, "target-root")
+		const target = getCustomUserDataLocations(targetRoot)
+		await fs.mkdir(path.dirname(target.userFiles), { recursive: true })
+		await fs.symlink(source.userFiles, target.userFiles, process.platform === "win32" ? "junction" : "dir")
+
+		const entries = await copyUserDataLocations(source, target)
+
+		expect(entries.some((entry) => entry.sourcePath === source.userFiles)).toBe(false)
+		await fs.access(ruleFile)
 	})
 })

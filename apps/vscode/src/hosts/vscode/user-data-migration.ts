@@ -68,6 +68,42 @@ async function directoryHasEntries(directoryPath: string): Promise<boolean> {
 	}
 }
 
+async function getPathIdentity(filePath: string): Promise<string | undefined> {
+	if (!filePath.trim()) {
+		return undefined
+	}
+	try {
+		const stats = await fs.stat(filePath)
+		// inode/device identity catches case-insensitive aliases and symlinks
+		// on the common filesystems. Fall back to realpath for filesystems that
+		// do not expose a usable inode (for example some Windows/FAT mounts).
+		if (stats.ino !== 0) {
+			return `inode:${stats.dev}:${stats.ino}`
+		}
+		const realPath = path.normalize(await fs.realpath(filePath))
+		return `real:${process.platform === "win32" ? realPath.toLowerCase() : realPath}`
+	} catch (error) {
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+			return undefined
+		}
+		throw error
+	}
+}
+
+/**
+ * True when two existing paths resolve to the same directory. This prevents a
+ * case-only rename or a symlink/junction from being treated as a real move:
+ * `cleanupMigratedUserData` removes the source after verification, so treating
+ * the same directory as two different roots would delete the target too.
+ */
+export async function pathsReferToSameDirectory(left: string, right: string): Promise<boolean> {
+	if (!left.trim() || !right.trim()) {
+		return false
+	}
+	const [leftIdentity, rightIdentity] = await Promise.all([getPathIdentity(left), getPathIdentity(right)])
+	return leftIdentity !== undefined && leftIdentity === rightIdentity
+}
+
 /**
  * Refuse to migrate data that would break worktrees or move the workspace that
  * is currently open. `copyUserDataLocations` deletes its sources after
@@ -201,9 +237,17 @@ async function verifySameContents(sourcePath: string, targetPath: string): Promi
 }
 
 export async function copyUserDataLocations(source: UserDataLocations, target: UserDataLocations): Promise<UserDataMigrationEntry[]> {
-	const entries = (Object.keys(source) as Array<keyof UserDataLocations>)
+	const candidateEntries = (Object.keys(source) as Array<keyof UserDataLocations>)
 		.map((key) => ({ sourcePath: source[key], targetPath: target[key] }))
 		.filter(({ sourcePath, targetPath }) => path.resolve(sourcePath) !== path.resolve(targetPath))
+
+	const entries: UserDataMigrationEntry[] = []
+	for (const entry of candidateEntries) {
+		if (await pathsReferToSameDirectory(entry.sourcePath, entry.targetPath)) {
+			continue
+		}
+		entries.push(entry)
+	}
 
 	for (const { sourcePath, targetPath } of entries) {
 		if (isSameOrChildPath(sourcePath, targetPath) || isSameOrChildPath(targetPath, sourcePath)) {

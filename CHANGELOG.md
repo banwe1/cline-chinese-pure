@@ -15,7 +15,7 @@
 
 - 修复 Provider Preset 的 `apiFormat` 类型与 `ApiFormat` 枚举不一致、`modelDialog.model` 类型以及 `parseProviderPresets` / `serializeProviderPresets` 未导入导致的打包失败。
 - Webview 的 `check-types` 改为 `tsc -b`，类型错误不再拖到打包阶段才暴露。
-- 修复自定义用户数据目录下全局 Rules / Workflows / Hooks 未被 SDK 发现的问题；迁移前检测 `Worktrees` 和当前工作区，避免破坏 git worktree。
+- 修复自定义用户数据目录下全局 Rules / Workflows / Hooks 未被 SDK 发现的问题；迁移前检测 `Worktrees` 和当前工作区，并识别大小写/符号链接指向的同一目录，避免破坏 git worktree 或误删目标。
 
 ## [4.1.37] - 2026-11-13
 
