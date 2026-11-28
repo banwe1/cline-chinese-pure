@@ -53,31 +53,86 @@ export interface BatchResultsAvailableIntent {
 	taskId: string
 	runId: string
 }
+export interface BatchStoreProblem {
+	/** Session file key (sha256 of the task id); never the user's file name or input text. */
+	key: string
+	/** A content-free reason that is safe to show or log. */
+	message: string
+	/** Where the unreadable file was preserved, when it could be moved aside. */
+	quarantinedAs?: string
+}
 export interface BatchStore {
 	loadAll(): Promise<BatchSession[]>
 	save(session: BatchSession): Promise<void>
+	/** Files skipped by the last load. Optional so in-memory stores need no extra work. */
+	problems?(): readonly BatchStoreProblem[]
 }
+const SESSION_FILE = /^[a-f0-9]{64}\.json$/
+const INCOMPATIBLE_STATE = "Batch 本地状态格式不兼容"
+const UNPARSEABLE_STATE = "Batch 本地状态文件无法解析"
+/**
+ * Documented reason only. A JSON.parse message quotes the parsed text, which is
+ * the user's batch input, so neither the message nor the path is propagated.
+ */
+const reasonOf = (error: unknown) =>
+	error instanceof Error ? ((error as NodeJS.ErrnoException).code ?? error.name) : "未知错误"
 export class FileBatchStore implements BatchStore {
+	private skipped: BatchStoreProblem[] = []
 	constructor(private readonly directory: string) {}
+	problems(): readonly BatchStoreProblem[] {
+		return this.skipped
+	}
 	async loadAll() {
 		await mkdir(this.directory, { recursive: true })
 		const sessions: BatchSession[] = []
-		const names = (await readdir(this.directory)).filter((name) => /^[a-f0-9]{64}\.json$/.test(name))
+		const problems: BatchStoreProblem[] = []
+		const names = (await readdir(this.directory)).filter((name) => SESSION_FILE.test(name))
 		// Restoring every saved task is required for background run polling. Read
 		// a small bounded group at a time so first-use Batch does not wait for a
 		// serial filesystem round trip per historical task.
 		for (let offset = 0; offset < names.length; offset += 8) {
-			const group = await Promise.all(
-				names.slice(offset, offset + 8).map(async (name) => {
-					const value = JSON.parse(await readFile(path.join(this.directory, name), "utf8")) as BatchSession
-					if (value.version !== 1 || !value.taskId || !Array.isArray(value.rows))
-						throw new Error("Batch 本地状态格式不兼容，请保留文件并联系研发。")
-					return value
-				}),
-			)
-			sessions.push(...group)
+			const group = await Promise.all(names.slice(offset, offset + 8).map((name) => this.read(name)))
+			for (const entry of group) {
+				if ("session" in entry) sessions.push(entry.session)
+				else problems.push(entry.problem)
+			}
 		}
+		this.skipped = problems
 		return sessions
+	}
+	/**
+	 * One unreadable file must not deny every other task its Batch state. A
+	 * transient read failure is not corruption, so only a file that parses to the
+	 * wrong shape is moved aside; both kinds are reported instead of dropped.
+	 */
+	private async read(name: string): Promise<{ session: BatchSession } | { problem: BatchStoreProblem }> {
+		const file = path.join(this.directory, name)
+		const key = name.slice(0, -".json".length)
+		let raw: string
+		try {
+			raw = await readFile(file, "utf8")
+		} catch (error) {
+			return { problem: { key, message: `无法读取 Batch 本地状态文件（${reasonOf(error)}），已跳过。` } }
+		}
+		try {
+			const value = JSON.parse(raw) as BatchSession
+			if (value.version !== 1 || !value.taskId || !Array.isArray(value.rows)) throw new Error(INCOMPATIBLE_STATE)
+			return { session: value }
+		} catch (error) {
+			// The unmodified file is preserved for support; user history is never deleted.
+			const quarantinedAs = await this.quarantine(file, key).catch(() => undefined)
+			const message = error instanceof SyntaxError ? UNPARSEABLE_STATE : INCOMPATIBLE_STATE
+			return {
+				problem: { key, message: quarantinedAs ? message : `${message}（原文件未能移动）`, quarantinedAs },
+			}
+		}
+	}
+	private async quarantine(file: string, key: string) {
+		const directory = path.join(this.directory, "quarantine")
+		await mkdir(directory, { recursive: true })
+		const target = path.join(directory, `${key}.${Date.now()}.json`)
+		await rename(file, target)
+		return target
 	}
 	async save(session: BatchSession) {
 		await mkdir(this.directory, { recursive: true })
@@ -100,6 +155,8 @@ export class BatchService {
 	private worksheetDraftProbe?: (taskId: string) => Promise<boolean>
 	private timers = new Map<string, ReturnType<typeof setTimeout>>()
 	private disposed = false
+	/** Local files skipped by the startup restore, kept for diagnostics. */
+	private storeProblems: BatchStoreProblem[] = []
 	private observed = new Map<string, NonNullable<BatchSession["agentContext"]>>()
 	private listeners = new Map<string, Set<(snapshot: BatchSession) => void>>()
 	private worksheetViewListeners = new Map<string, Set<(view: BatchWorksheetView) => void>>()
@@ -115,7 +172,17 @@ export class BatchService {
 		this.ready = this.restore()
 	}
 	private async restore() {
-		for (const session of await this.store.loadAll()) {
+		let sessions: BatchSession[] = []
+		try {
+			sessions = await this.store.loadAll()
+		} catch (error) {
+			// A rejected `ready` denies every task its Batch state. Degrade to an
+			// empty restore and keep the reason so the user is not silently reset.
+			this.storeProblems = [{ key: "", message: `无法读取 Batch 本地状态（${reasonOf(error)}）。` }]
+			return
+		}
+		this.storeProblems = [...(this.store.problems?.() ?? [])]
+		for (const session of sessions) {
 			if (session.phase === "submitting") {
 				session.phase = "execution-unknown"
 				session.error = "上次提交结果不确定，请核对运行记录；不会自动重复提交。"
@@ -124,6 +191,10 @@ export class BatchService {
 			this.sessions.set(session.taskId, session)
 			if (session.phase === "running" && session.attempt?.runId) this.schedule(session.taskId)
 		}
+	}
+	/** Unreadable local files skipped at startup, so a reset input table is never silent. */
+	storageProblems(): readonly BatchStoreProblem[] {
+		return this.storeProblems
 	}
 	async snapshot(taskId: string | undefined): Promise<BatchSession | undefined> {
 		// A fresh Cline conversation has no Batch state. Do not hold its initial

@@ -68,6 +68,15 @@ The first preview incorrectly treated shared drafts and extra-tools registration
 - Network failures retain the run ID and allow status refresh. No remote cancellation is claimed.
 - Legacy direct-execute and result-to-new-session RPCs are explicitly disabled. Existing legacy history remains readable.
 
+## Local session restore
+
+Atomic snapshots are only useful if one bad file cannot hide all the others. Restore reads each `<sha256(taskId)>.json` independently:
+
+- A file that parses to the wrong shape (including a future `version`) is moved into `sessions/quarantine/` with its bytes untouched and a timestamped name. It is preserved for support, never deleted, and no longer fails on every start.
+- A file that merely cannot be read (permissions, I/O, a directory in its place) is reported and left where it is: a transient failure must not be treated as corruption.
+- `BatchService.ready` no longer rejects when the whole restore throws. It degrades to an empty restore and keeps the reason, so every other task can still enter Batch; only the unreadable task loses its table, and a reset input table is never silent.
+- Reported reasons are content-free. A `JSON.parse` message quotes the parsed text, which is the user's batch input, so only `Batch 本地状态文件无法解析` / `格式不兼容` plus a filesystem error code are kept; the preserved path is logged so the user can find the file.
+
 ## Development preview
 
 From the repository root:

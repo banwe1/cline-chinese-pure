@@ -387,7 +387,15 @@ export class Controller {
 				void this.postStateToWebview().catch(() => {})
 			},
 		)
-		void this.batch.ready.catch((error) => Logger.error("Unable to restore Batch sessions", error))
+		void this.batch.ready
+			.then(() => {
+				const problems = this.batch.storageProblems()
+				if (!problems.length) return
+				// Name the preserved files without logging their contents or the user's inputs.
+				const kept = problems.map((problem) => problem.quarantinedAs ?? problem.key).join("、")
+				Logger.error(`有 ${problems.length} 个 Batch 本地状态文件无法读取，已跳过；原文件保留在：${kept}`)
+			})
+			.catch((error) => Logger.error("Unable to restore Batch sessions", error))
 		this.batchOutputs = new BatchOutputCoordinator(this.batch)
 		this.batchPresentation = new BatchPresentationCoordinator(this.batch, {
 			currentTask: () => this.task?.taskId,
