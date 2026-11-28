@@ -19,6 +19,8 @@ export interface UserDataMigrationEntry {
 	targetPath: string
 }
 
+const WORKTREES_DIRECTORY_NAME = "Worktrees"
+
 export function getCustomUserDataLocations(root: string): UserDataLocations {
 	return {
 		userFiles: path.join(root, "Cline"),
@@ -47,6 +49,51 @@ async function pathExists(filePath: string): Promise<boolean> {
 			return false
 		}
 		throw error
+	}
+}
+
+async function directoryHasEntries(directoryPath: string): Promise<boolean> {
+	try {
+		return (await fs.readdir(directoryPath)).length > 0
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code
+		if (code === "ENOENT") {
+			return false
+		}
+		// A file at the Worktrees path is also unsafe to move.
+		if (code === "ENOTDIR") {
+			return true
+		}
+		throw error
+	}
+}
+
+/**
+ * Refuse to migrate data that would break worktrees or move the workspace that
+ * is currently open. `copyUserDataLocations` deletes its sources after
+ * verification, so an open worktree under `Documents/Cline/Worktrees` would be
+ * copied and then removed while git still points at the old path.
+ */
+export async function assertUserDataMigrationIsSafe(
+	source: UserDataLocations,
+	workspacePaths: ReadonlyArray<string> = [],
+): Promise<void> {
+	const worktreesPath = path.join(source.userFiles, WORKTREES_DIRECTORY_NAME)
+	if (await directoryHasEntries(worktreesPath)) {
+		throw new Error(
+			`检测到 ${worktreesPath} 下已有 Worktrees。为避免破坏现有 git worktree，已取消迁移；请先手动移动或删除该目录后重试。`,
+		)
+	}
+
+	for (const workspacePath of workspacePaths) {
+		const resolvedWorkspace = path.resolve(workspacePath)
+		for (const sourcePath of Object.values(source)) {
+			if (isSameOrChildPath(path.resolve(sourcePath), resolvedWorkspace)) {
+				throw new Error(
+					`当前工作区位于待迁移目录内（${resolvedWorkspace}），已取消迁移以避免移动正在使用的文件。请先关闭该工作区或选择其他数据目录。`,
+				)
+			}
+		}
 	}
 }
 
@@ -201,7 +248,12 @@ export async function cleanupMigratedUserData(entries: UserDataMigrationEntry[])
 	return cleanupFailures
 }
 
-export async function migrateUserDataLocations(source: UserDataLocations, target: UserDataLocations): Promise<string[]> {
+export async function migrateUserDataLocations(
+	source: UserDataLocations,
+	target: UserDataLocations,
+	workspacePaths: ReadonlyArray<string> = [],
+): Promise<string[]> {
+	await assertUserDataMigrationIsSafe(source, workspacePaths)
 	const entries = await copyUserDataLocations(source, target)
 	return cleanupMigratedUserData(entries)
 }

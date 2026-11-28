@@ -40,6 +40,7 @@ import {
 type EnvSnapshot = {
 	CLINE_DIR: string | undefined;
 	CLINE_DATA_DIR: string | undefined;
+	CLINE_USER_DATA_DIR: string | undefined;
 	CLINE_CONNECTOR_DATA_DIR: string | undefined;
 	CLINE_CONNECTOR_SETTINGS_PATH: string | undefined;
 	CLINE_DB_DATA_DIR: string | undefined;
@@ -54,6 +55,7 @@ function captureEnv(): EnvSnapshot {
 	return {
 		CLINE_DIR: process.env.CLINE_DIR,
 		CLINE_DATA_DIR: process.env.CLINE_DATA_DIR,
+		CLINE_USER_DATA_DIR: process.env.CLINE_USER_DATA_DIR,
 		CLINE_CONNECTOR_DATA_DIR: process.env.CLINE_CONNECTOR_DATA_DIR,
 		CLINE_CONNECTOR_SETTINGS_PATH: process.env.CLINE_CONNECTOR_SETTINGS_PATH,
 		CLINE_DB_DATA_DIR: process.env.CLINE_DB_DATA_DIR,
@@ -66,18 +68,13 @@ function captureEnv(): EnvSnapshot {
 }
 
 function restoreEnv(snapshot: EnvSnapshot): void {
-	process.env.CLINE_DATA_DIR = snapshot.CLINE_DATA_DIR;
-	process.env.CLINE_CONNECTOR_DATA_DIR = snapshot.CLINE_CONNECTOR_DATA_DIR;
-	process.env.CLINE_CONNECTOR_SETTINGS_PATH =
-		snapshot.CLINE_CONNECTOR_SETTINGS_PATH;
-	process.env.CLINE_DIR = snapshot.CLINE_DIR;
-	process.env.CLINE_DB_DATA_DIR = snapshot.CLINE_DB_DATA_DIR;
-	process.env.CLINE_GLOBAL_SETTINGS_PATH = snapshot.CLINE_GLOBAL_SETTINGS_PATH;
-	process.env.CLINE_MCP_SETTINGS_PATH = snapshot.CLINE_MCP_SETTINGS_PATH;
-	process.env.CLINE_PROVIDER_SETTINGS_PATH =
-		snapshot.CLINE_PROVIDER_SETTINGS_PATH;
-	process.env.CLINE_SESSION_DATA_DIR = snapshot.CLINE_SESSION_DATA_DIR;
-	process.env.CLINE_TEAM_DATA_DIR = snapshot.CLINE_TEAM_DATA_DIR;
+	for (const [key, value] of Object.entries(snapshot)) {
+		if (value === undefined) {
+			delete process.env[key];
+		} else {
+			process.env[key] = value;
+		}
+	}
 }
 
 describe("storage path resolution", () => {
@@ -236,6 +233,26 @@ describe("storage path resolution", () => {
 		);
 		expect(resolveRulesConfigSearchPaths()).not.toContain(
 			join("/tmp/home", ".cline", "data", RULES_CONFIG_DIRECTORY_NAME),
+		);
+	});
+
+	it("discovers extension user files under CLINE_USER_DATA_DIR", () => {
+		snapshot = captureEnv();
+		const userDataRoot = join(tmpdir(), "cline-user-data");
+		process.env.CLINE_USER_DATA_DIR = userDataRoot;
+		process.env.CLINE_DIR = userDataRoot;
+
+		expect(resolveGlobalRulesConfigPaths()).toContain(
+			join(userDataRoot, "Cline", "Rules"),
+		);
+		expect(resolveRulesConfigSearchPaths("/repo/demo")).toContain(
+			join(userDataRoot, "Cline", "Rules"),
+		);
+		expect(resolveWorkflowsConfigSearchPaths("/repo/demo")).toContain(
+			join(userDataRoot, "Cline", "Workflows"),
+		);
+		expect(resolveHooksConfigSearchPaths("/repo/demo")).toContain(
+			join(userDataRoot, "Cline", "Hooks"),
 		);
 	});
 

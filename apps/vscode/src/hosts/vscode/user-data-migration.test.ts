@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it } from "bun:test"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
-import { getCustomUserDataLocations, migrateUserDataLocations } from "./user-data-migration"
+import {
+	assertUserDataMigrationIsSafe,
+	getCustomUserDataLocations,
+	migrateUserDataLocations,
+} from "./user-data-migration"
 
 describe("user data migration", () => {
 	let tempDir: string | undefined
@@ -68,5 +72,45 @@ describe("user data migration", () => {
 		const target = getCustomUserDataLocations(path.join(root, "data", "nested"))
 
 		await expect(migrateUserDataLocations(source, target)).rejects.toThrow("overlapping user data paths")
+	})
+
+	it("blocks migration when the user files contain git worktrees", async () => {
+		const { source } = await createLocations()
+		const worktreeGitFile = path.join(source.userFiles, "Worktrees", "project", ".git")
+		await fs.mkdir(path.dirname(worktreeGitFile), { recursive: true })
+		await fs.writeFile(worktreeGitFile, "gitdir: ../../repo/.git/worktrees/project\n")
+
+		await expect(assertUserDataMigrationIsSafe(source)).rejects.toThrow("git worktree")
+	})
+
+	it("blocks migrateUserDataLocations before copying worktrees", async () => {
+		const { source, target } = await createLocations()
+		const worktreeGitFile = path.join(source.userFiles, "Worktrees", "project", ".git")
+		await fs.mkdir(path.dirname(worktreeGitFile), { recursive: true })
+		await fs.writeFile(worktreeGitFile, "gitdir: ../../repo/.git/worktrees/project\n")
+
+		await expect(migrateUserDataLocations(source, target)).rejects.toThrow("git worktree")
+		await fs.access(worktreeGitFile)
+	})
+
+	it("allows migration when the Worktrees directory is empty", async () => {
+		const { source } = await createLocations()
+		await fs.mkdir(path.join(source.userFiles, "Worktrees"), { recursive: true })
+
+		await assertUserDataMigrationIsSafe(source)
+	})
+
+	it("blocks migration when the current workspace is inside a source location", async () => {
+		const { source } = await createLocations()
+		const workspacePath = path.join(source.userFiles, "Worktrees", "project")
+
+		await expect(assertUserDataMigrationIsSafe(source, [workspacePath])).rejects.toThrow("当前工作区")
+	})
+
+	it("allows migration when workspaces are outside the source locations", async () => {
+		const { source } = await createLocations()
+		const workspacePath = path.join(path.dirname(source.userFiles), "workspace")
+
+		await assertUserDataMigrationIsSafe(source, [workspacePath])
 	})
 })

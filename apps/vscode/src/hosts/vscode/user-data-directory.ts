@@ -6,6 +6,7 @@ import { resolveDataDirFromEnv } from "@/shared/storage/storage-context"
 import { CLINE_USER_DATA_DIR_ENV, resolveClineHomePath } from "@/shared/storage/user-data-path"
 import { Logger } from "@/shared/services/Logger"
 import {
+	assertUserDataMigrationIsSafe,
 	cleanupMigratedUserData,
 	copyUserDataLocations,
 	getCustomUserDataLocations,
@@ -186,6 +187,11 @@ export async function initializeUserDataDirectory(context: vscode.ExtensionConte
 			await fs.mkdir(configuredRoot, { recursive: true })
 		}
 		const { source, target } = await getMigrationLocations(context, fromRoot, configuredRoot)
+		const workspacePaths =
+			vscode.workspace.workspaceFolders
+				?.map((folder) => folder.uri.fsPath)
+				.filter((workspacePath) => workspacePath.trim().length > 0) ?? []
+		await assertUserDataMigrationIsSafe(source, workspacePaths)
 		const copiedEntries = await copyUserDataLocations(source, target)
 		await updateMigrationState(context, ACTIVE_USER_DATA_ROOT_KEY, configuredRoot)
 		applyConfiguredRoot(configuredRoot)

@@ -497,6 +497,7 @@ export function resolveHooksConfigSearchPaths(
 ): string[] {
 	const hooks = [
 		resolveDocumentsExtensionPath("Hooks"),
+		...resolveConfiguredClineUserFilesPaths("Hooks"),
 		join(resolveClineDir(), HOOKS_CONFIG_DIRECTORY_NAME),
 	];
 	if (workspacePath) {
@@ -564,6 +565,22 @@ function resolveRedirectedDocumentsPaths(): string[] {
 }
 
 /**
+ * The VS Code extension keeps its user-facing files (Rules, Workflows, Hooks,
+ * ...) under `<CLINE_USER_DATA_DIR>/Cline`. The SDK has no knowledge of that
+ * layout, so when the extension points `CLINE_USER_DATA_DIR` at a custom root
+ * we must add those directories to the corresponding search paths. Without
+ * this, the extension's UI can show files that the agent never loads (see the
+ * ENG-2332 split-storage failure mode).
+ */
+function resolveConfiguredClineUserFilesPaths(...segments: string[]): string[] {
+	const userDataRoot = process.env.CLINE_USER_DATA_DIR?.trim();
+	if (!userDataRoot) {
+		return [];
+	}
+	return [join(resolve(userDataRoot), "Cline", ...segments)];
+}
+
+/**
  * Global (user-level) directories rule files may live in, ordered from the
  * SDK-native location to the Documents locations used by the VS Code Rules
  * tab.
@@ -571,6 +588,7 @@ function resolveRedirectedDocumentsPaths(): string[] {
 export function resolveGlobalRulesConfigPaths(): string[] {
 	return dedupePaths([
 		join(resolveClineDir(), RULES_CONFIG_DIRECTORY_NAME),
+		...resolveConfiguredClineUserFilesPaths("Rules"),
 		// The VS Code Rules tab resolves Documents via `xdg-user-dir DOCUMENTS`,
 		// which prints bare $HOME when unconfigured (WSL/headless), putting
 		// global rules at ~/Cline/Rules instead of ~/Documents/Cline/Rules
@@ -608,6 +626,7 @@ export function resolveWorkflowsConfigSearchPaths(
 			? join(workspacePath, ".clinerules", WORKFLOWS_CONFIG_DIRECTORY_NAME)
 			: "",
 		resolveDocumentsExtensionPath("Workflows"),
+		...resolveConfiguredClineUserFilesPaths("Workflows"),
 		join(resolveClineDir(), WORKFLOWS_CONFIG_DIRECTORY_NAME),
 		workspacePath
 			? join(workspacePath, ".cline", WORKFLOWS_CONFIG_DIRECTORY_NAME)
