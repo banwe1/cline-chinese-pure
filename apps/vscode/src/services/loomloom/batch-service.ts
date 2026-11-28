@@ -20,6 +20,7 @@ import {
 import { getBatchFileInputMode } from "@shared/loomloom-files"
 import { resolveBatchModelField } from "@shared/loomloom-models"
 import { buildSheet, rangeWritePlan } from "@shared/loomloom-sheet"
+import type { LoomLoomAvailability } from "./availability"
 import type { BatchApi } from "./client"
 import { LoomLoomRequestNotSubmittedError } from "./errors"
 
@@ -41,6 +42,13 @@ const TERMINAL = new Set([
 /** Earlier no-project SDK sessions used this internal chat workspace as their cwd. It is not a user project. */
 export const isInternalChatWorkspace = (directory: string) =>
 	/[\\/]\.cline[\\/]data[\\/]workspaces[\\/]chat[\\/]?$/.test(path.normalize(directory))
+/**
+ * Reconciling an existing run never submits a new request, so these keep working
+ * while a release-level switch is narrowing Batch to read-only.
+ */
+const READ_ONLY_COMMANDS = new Set<BatchCommand["action"]>(["refreshRun", "recoverRun"])
+const BATCH_READ_ONLY = "Batch 已进入只读模式：可以查看输入与运行结果，但暂不能修改输入、报价或运行。"
+const BATCH_CLOSED = "Batch 已暂时关闭：可以查看历史与结果，但暂不能修改输入、报价或运行。"
 const hash = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex")
 export interface BatchPresentationIntent {
 	taskId: string
@@ -74,8 +82,7 @@ const UNPARSEABLE_STATE = "Batch 本地状态文件无法解析"
  * Documented reason only. A JSON.parse message quotes the parsed text, which is
  * the user's batch input, so neither the message nor the path is propagated.
  */
-const reasonOf = (error: unknown) =>
-	error instanceof Error ? ((error as NodeJS.ErrnoException).code ?? error.name) : "未知错误"
+const reasonOf = (error: unknown) => (error instanceof Error ? ((error as NodeJS.ErrnoException).code ?? error.name) : "未知错误")
 export class FileBatchStore implements BatchStore {
 	private skipped: BatchStoreProblem[] = []
 	constructor(private readonly directory: string) {}
@@ -168,8 +175,16 @@ export class BatchService {
 		private readonly api: BatchApi,
 		private readonly changed: () => void,
 		private readonly pollMs = 3000,
+		/** Release-level switch; the host, never the webview, is the authority. */
+		private readonly availability: () => LoomLoomAvailability = () => "on",
 	) {
 		this.ready = this.restore()
+	}
+	/** Rejects every new input change, quote and paid submission while stopped. */
+	private assertWritable() {
+		const state = this.availability()
+		if (state === "on") return
+		throw new Error(state === "read-only" ? BATCH_READ_ONLY : BATCH_CLOSED)
 	}
 	private async restore() {
 		let sessions: BatchSession[] = []
@@ -637,6 +652,7 @@ export class BatchService {
 		fieldKey: string | undefined,
 		stillCurrent: () => boolean,
 	): Promise<{ rowId: string; release: () => Promise<void> }> {
+		this.assertWritable()
 		const rowId = await this.exclusive(taskId, async () => {
 			if (!stillCurrent()) throw new Error("请先在 Cline 打开此表格关联的原任务。")
 			const source = this.session(taskId)
@@ -694,6 +710,7 @@ export class BatchService {
 		actor: "user" | "agent" = "user",
 		stillCurrent?: () => boolean,
 	): Promise<{ revision: number; rowsChanged: number; quoteValid: boolean; sheet: string; range: string }> {
+		this.assertWritable()
 		return this.exclusive(taskId, async () => {
 			if (stillCurrent && !stillCurrent()) throw new Error("请先在 Cline 打开此表格关联的原任务。")
 			const source = this.session(taskId)
@@ -773,6 +790,7 @@ export class BatchService {
 		actor: "user" | "agent",
 		stillCurrent: () => boolean,
 	): Promise<{ revision: number; tasksRemoved: number; rowsShifted: number; quoteValid: boolean }> {
+		this.assertWritable()
 		return this.exclusive(taskId, async () => {
 			if (!stillCurrent()) throw new Error("请先在 Cline 打开此表格关联的原任务。")
 			const source = this.session(taskId)
@@ -818,6 +836,9 @@ export class BatchService {
 		})
 	}
 	async setEnabled(taskId: string, enabled: boolean, originalWorkspace?: string, notifyState = true) {
+		// Turning Batch on is how a new input table starts, so it follows the switch.
+		// Turning it off always works, so a user can always leave the surface.
+		if (enabled) this.assertWritable()
 		if (originalWorkspace && (!enabled || !path.isAbsolute(originalWorkspace)))
 			throw new Error("Batch 原始工作区必须是绝对路径。")
 		const resumed = await this.exclusive(taskId, async () => {
@@ -865,6 +886,7 @@ export class BatchService {
 		if (resumed) this.present(resumed, "resume")
 	}
 	async command(taskId: string, command: Exclude<BatchCommand, { action: "mode" }>, actor: "user" | "agent" = "user") {
+		if (!READ_ONLY_COMMANDS.has(command.action)) this.assertWritable()
 		const result = await this.exclusive(taskId, async () => {
 			const s = this.session(taskId)
 			if (["newBatch", "select", "review", "quote"].includes(command.action)) await this.assertWorksheetClean(taskId)
@@ -1161,6 +1183,7 @@ export class BatchService {
 		return result
 	}
 	async attach(taskId: string, revision: number, rowId: string, attachment: BatchAttachment, importedText?: string) {
+		this.assertWritable()
 		return this.exclusive(taskId, async () => {
 			const s = this.session(taskId)
 			this.editable(s, revision)

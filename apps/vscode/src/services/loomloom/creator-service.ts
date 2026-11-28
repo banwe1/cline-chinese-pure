@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto"
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises"
 import path from "node:path"
 import { z } from "zod"
+import type { LoomLoomAvailability } from "./availability"
 import type { LoomLoomClient } from "./client"
 import { LoomLoomRequestNotSubmittedError } from "./errors"
 
@@ -82,6 +83,30 @@ const creatorCommand = z.discriminatedUnion("action", [
 
 export type CreatorCommand = z.infer<typeof creatorCommand>
 
+/**
+ * Everything that only reads server state, validates, or persists the local
+ * draft stays available under a release-level switch. Any new action that writes
+ * remotely or spends money must NOT be added here: the guard denies the rest.
+ */
+const READ_ONLY_ACTIONS = new Set<CreatorCommand["action"]>([
+	"loadDraft",
+	"saveDraft",
+	"context",
+	"resolveCapabilities",
+	"listTemplates",
+	"versions",
+	"versionSpec",
+	"validate",
+	"review",
+	"reviews",
+	"listings",
+	"earnings",
+	"privateRunStatus",
+	"precheckPrivate",
+])
+const CREATOR_READ_ONLY = "创作模式已进入只读模式：可以查看草稿、版本与审核状态，但暂不能创建版本、测试运行或申请上架。"
+const CREATOR_CLOSED = "创作模式已暂时关闭：可以查看已有版本与审核状态，但暂不能创建、测试运行或申请上架。"
+
 export function parseCreatorCommand(value: string): { taskId: string; command: CreatorCommand } {
 	if (value.length > 1_000_000) throw new Error("创建模式请求过大，请缩小内容。")
 	return z.object({ taskId: z.string().min(1).max(200), command: creatorCommand }).parse(JSON.parse(value))
@@ -109,7 +134,17 @@ export class CreatorService {
 	constructor(
 		private readonly client: LoomLoomClient,
 		private readonly storageDirectory: string,
+		/** Release-level switch; the host, never the webview, is the authority. */
+		private readonly availability: () => LoomLoomAvailability = () => "on",
 	) {}
+
+	/** Rejects new versions, paid private runs and publish requests while stopped. */
+	private assertWritable(command: CreatorCommand) {
+		if (READ_ONLY_ACTIONS.has(command.action)) return
+		const state = this.availability()
+		if (state === "on") return
+		throw new Error(state === "read-only" ? CREATOR_READ_ONLY : CREATOR_CLOSED)
+	}
 
 	private inputKey(templateId: string, versionId: string, inputFileId: string) {
 		return JSON.stringify([templateId, versionId, inputFileId])
@@ -259,6 +294,7 @@ export class CreatorService {
 	}
 
 	async execute(command: CreatorCommand, taskId?: string): Promise<Record<string, unknown>> {
+		this.assertWritable(command)
 		switch (command.action) {
 			case "loadDraft":
 				if (!taskId) throw new Error("创作草稿必须绑定当前会话。")

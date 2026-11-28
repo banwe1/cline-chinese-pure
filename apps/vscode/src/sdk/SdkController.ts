@@ -54,6 +54,8 @@ import { CloudSessionsService } from "@/services/cloud/CloudSessionsService"
 import { isCloudSessionsFeatureAvailable, isCloudSessionsFeatureEnabled } from "@/services/cloud/cloudSessionsFeature"
 import { ClineError } from "@/services/error/ClineError"
 import { SSY_PROVIDER_ID, SSYError, SSYErrorType } from "@/services/error/SSYError"
+import { featureFlagsService } from "@/services/feature-flags"
+import { availabilityFrom, BATCH_AVAILABILITY_ENV, CREATOR_AVAILABILITY_ENV } from "@/services/loomloom/availability"
 import { BatchAgentBridge } from "@/services/loomloom/batch-agent-bridge"
 import { BatchPresentationCoordinator } from "@/services/loomloom/batch-presentation"
 import { BatchService, FileBatchStore, isInternalChatWorkspace } from "@/services/loomloom/batch-service"
@@ -68,10 +70,11 @@ import { telemetryService } from "@/services/telemetry"
 import type { ClineExtensionContext } from "@/shared/cline"
 import { toLegacyApiProvider } from "@/shared/model-catalog/provider-helpers"
 import { fetch } from "@/shared/net"
-import { getConfiguredUserDataRoot } from "@/shared/storage/user-data-path"
 import { ShowMessageRequest, ShowMessageType } from "@/shared/proto/host/window"
+import { FeatureFlag } from "@/shared/services/feature-flags/feature-flags"
 import { Logger } from "@/shared/services/Logger"
 import { resolveDataDirFromEnv } from "@/shared/storage/storage-context"
+import { getConfiguredUserDataRoot } from "@/shared/storage/user-data-path"
 import { isClineManagedProvider } from "@/shared/utils/cline"
 import { arePathsEqual, getDesktopDir } from "@/utils/path"
 import { ClineAccountService } from "./account-service"
@@ -376,7 +379,16 @@ export class Controller {
 		const loomLoomStoragePath = getConfiguredUserDataRoot()
 			? getVscodeStoragePath("loomloom")
 			: path.join(context.globalStorageUri.fsPath, "loomloom")
-		this.creator = new CreatorService(this.loomLoom, path.join(loomLoomStoragePath, "creator"))
+		// Release switches are read on every call, so a remote flag change or a
+		// `CLINE_LOOMLOOM_*` override applies without restarting the extension.
+		const batchAvailabilityState = () =>
+			availabilityFrom(featureFlagsService.getFlagPayload(FeatureFlag.LOOMLOOM_BATCH), process.env[BATCH_AVAILABILITY_ENV])
+		const creatorAvailabilityState = () =>
+			availabilityFrom(
+				featureFlagsService.getFlagPayload(FeatureFlag.LOOMLOOM_CREATOR),
+				process.env[CREATOR_AVAILABILITY_ENV],
+			)
+		this.creator = new CreatorService(this.loomLoom, path.join(loomLoomStoragePath, "creator"), creatorAvailabilityState)
 		this.skillBots = new SkillBotRegistry(path.join(loomLoomStoragePath, "installed.json"), () =>
 			listInstalledLoomLoomSkills().map((skill) => skill.listingId),
 		)
@@ -386,6 +398,8 @@ export class Controller {
 			() => {
 				void this.postStateToWebview().catch(() => {})
 			},
+			undefined,
+			batchAvailabilityState,
 		)
 		void this.batch.ready
 			.then(() => {

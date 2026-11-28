@@ -68,6 +68,32 @@ The first preview incorrectly treated shared drafts and extra-tools registration
 - Network failures retain the run ID and allow status refresh. No remote cancellation is claimed.
 - Legacy direct-execute and result-to-new-session RPCs are explicitly disabled. Existing legacy history remains readable.
 
+## Release switch
+
+Batch and Creator each have a release-level kill switch (`loomloom-batch` / `loomloom-creator`
+feature flags, default **on**) so an incident can stop new submissions without uninstalling the
+extension. Three states, decided by the host on every call — the webview is never the authority:
+
+- `on` — normal.
+- `read-only` — snapshots, history, results and run refresh stay available; the host rejects new
+  input changes, quotes and paid submissions, and creator versions/test runs/publish requests.
+- `off` — the same writes are rejected; entering Batch is refused while leaving it always works.
+
+Batch guards sit on `setEnabled(on)`, `command` (except `refreshRun`/`recoverRun`, which reconcile
+an existing run and never submit a request), and the worksheet write paths (`writeWorksheet`,
+`deleteVisualRows`, `reserveWorksheetAttachmentRow`, `attach`). View-only worksheet updates keep
+working. Creator guards are an allowlist in `CreatorService.execute`: reads, local draft persistence
+and `precheckPrivate` stay available; `createTemplate`, `saveVersion`, `publish`,
+`uploadPrivateInput` and `runPrivate` are denied. A newly added write action must not join the
+allowlist.
+
+Sources of truth, most specific wins:
+1. Local overrides `CLINE_LOOMLOOM_BATCH` / `CLINE_LOOMLOOM_CREATOR` (`1|on`, `0|off`, `readonly`),
+   read on every call so a stop applies without restarting the extension.
+2. The feature flag payload: `false` turns a surface off, a `read-only` string or
+   `{ mode: "read-only" }` payload narrows it, anything else keeps it on. The default value is `on`,
+   so a flag that does not exist in PostHog yet cannot hide a shipped surface.
+
 ## Local session restore
 
 Atomic snapshots are only useful if one bad file cannot hide all the others. Restore reads each `<sha256(taskId)>.json` independently:

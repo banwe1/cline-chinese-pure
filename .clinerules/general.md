@@ -80,6 +80,27 @@ The extension and webview communicate via gRPC-like protocol over VS Code messag
 - `src/generated/nice-grpc/` - Promise-based clients
 - `src/generated/hosts/` - Generated handlers
 
+### `bun run protos` also reformats two tracked files
+
+`protos` triggers a `postprotos` hook:
+`biome format --config-path ./biome.jsonc src/shared/proto src/core/controller src/hosts/ webview-ui/src/services src/generated --write --no-errors-on-unmatched`.
+`@biomejs/biome` is `^2.3.14` (currently locked to 2.4.5), and its formatting differs from what these
+committed files use:
+
+- `apps/vscode/src/hosts/vscode/user-data-directory.ts`
+- `apps/vscode/src/hosts/vscode/user-data-migration.ts`
+
+Those diffs are pure formatting and have nothing to do with proto changes. Revert them before
+committing, otherwise they ride along in your proto PR:
+
+```bash
+git checkout -- apps/vscode/src/hosts/vscode/user-data-directory.ts apps/vscode/src/hosts/vscode/user-data-migration.ts
+```
+
+`bun run check-types` starts with `bun run protos`, so the same revert is needed after a type check.
+If the two files are already formatted the way Biome wants, the hook touches nothing and the revert
+is a no-op.
+
 **Adding new enum values** (like a new `ClineSay` type) requires updating conversion mappings in `src/shared/proto-conversions/cline-message.ts`
 
 **Adding new RPC methods** requires:
